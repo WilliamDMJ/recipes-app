@@ -220,7 +220,7 @@ ${favourites}
 Here are recipes from a recipe collection:
 ${list}
 
-Pick up to 8 recipes they can make most easily with what they have. Prefer recipes with nothing or very little missing, and prefer ones that use more of their ingredients. Leave out recipes that need several important ingredients they don't have. Order best first.
+Pick up to 10 recipes they can make most easily with what they have. Prefer recipes with nothing or very little missing, and prefer ones that use more of their ingredients. Leave out recipes that need several important ingredients they don't have. Order best first.
 
 For each pick give:
 - "id": the recipe id from the list above

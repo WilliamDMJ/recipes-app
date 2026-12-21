@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToListButton } from '../../components/AddToListButton';
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
-import { IconButton, PrimaryButton, Tag, useUiStyles } from '../../components/ui';
+import { IconButton, Tag, useUiStyles } from '../../components/ui';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useFavorites } from '../../lib/favorites';
@@ -78,12 +78,6 @@ export default function RecipeScreen() {
               {recipe.cuisine && recipe.cuisine !== 'Unknown' ? ` · ${recipe.cuisine}` : ''}
             </Text>
           </View>
-
-          <PrimaryButton
-            title="Start cooking"
-            icon="play"
-            onPress={() => router.push({ pathname: '/cook/[id]', params: { id: recipe.id } })}
-          />
 
           <View style={{ gap: 8 }}>
             <Text style={styles.section}>{fromScan ? 'From your fridge' : 'From your fridge when you saved it'}</Text>
