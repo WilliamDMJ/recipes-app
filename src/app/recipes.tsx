@@ -1,0 +1,115 @@
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Header, IconButton, Pill, styles as ui } from '../components/ui';
+import { useStore } from '../lib/store';
+import type { Suggestion } from '../lib/types';
+import { colors } from '../theme';
+
+const FILTERS = ['All', 'Under 30 min', 'Nothing missing'] as const;
+type Filter = (typeof FILTERS)[number];
+
+function matches(s: Suggestion, filter: Filter) {
+  if (filter === 'Under 30 min') return s.minutes <= 30;
+  if (filter === 'Nothing missing') return s.missing.length === 0;
+  return true;
+}
+
+export default function RecipesScreen() {
+  const insets = useSafeAreaInsets();
+  const { suggestions } = useStore();
+  const [filter, setFilter] = useState<Filter>('All');
+  const shown = suggestions.filter((s) => matches(s, filter));
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+      <View style={styles.pad}>
+        <Header title="Recipes for you" left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />} />
+      </View>
+      <FlatList
+        data={shown}
+        keyExtractor={(s) => s.recipe.id}
+        contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 16 }]}
+        ListHeaderComponent={
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {FILTERS.map((f) => (
+              <Pill key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
+            ))}
+          </View>
+        }
+        ListEmptyComponent={<Text style={styles.empty}>No recipes match this filter.</Text>}
+        renderItem={({ item }) => <RecipeCard suggestion={item} />}
+      />
+    </View>
+  );
+}
+
+function RecipeCard({ suggestion: s }: { suggestion: Suggestion }) {
+  const badge =
+    s.missing.length === 0
+      ? 'You have everything'
+      : `Missing ${s.missing.length}: ${s.missing.slice(0, 2).join(', ')}${s.missing.length > 2 ? '…' : ''}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${s.recipe.name}, ${s.minutes} minutes, ${badge}`}
+      onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: s.recipe.id } })}
+      style={({ pressed }) => [ui.card, styles.card, pressed && ui.pressed]}
+    >
+      <View>
+        <Image
+          source={{ uri: s.recipe.imageUrl }}
+          style={styles.image}
+          contentFit="cover"
+          transition={200}
+          accessibilityLabel={`Photo of ${s.recipe.name}`}
+        />
+        <View style={styles.badge}>
+          <Text style={[styles.badgeText, s.missing.length > 0 && { color: colors.warnText }]} numberOfLines={1}>
+            {badge}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.body}>
+        <Text style={styles.name}>{s.recipe.name}</Text>
+        <Text style={styles.meta}>
+          {s.minutes} min · {s.difficulty}
+          {s.recipe.cuisine && s.recipe.cuisine !== 'Unknown' ? ` · ${s.recipe.cuisine}` : ''}
+        </Text>
+        <Text style={styles.why}>{s.why}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  pad: { paddingHorizontal: 20 },
+  card: { overflow: 'hidden' },
+  image: { width: '100%', height: 190, backgroundColor: colors.surfaceMuted },
+  badge: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    right: 12,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+  },
+  badgeText: {
+    backgroundColor: colors.surface,
+    color: colors.accentDark,
+    fontSize: 13,
+    fontWeight: '800',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  body: { padding: 16, gap: 4 },
+  name: { fontSize: 18, fontWeight: '800', color: colors.text },
+  meta: { fontSize: 14, color: colors.textMuted },
+  why: { fontSize: 14, color: colors.text, marginTop: 4, lineHeight: 20 },
+  empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
+});

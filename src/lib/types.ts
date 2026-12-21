@@ -1,0 +1,53 @@
+export type Photo = {
+  id: string;
+  /** Local file URI, used for the thumbnail. */
+  uri: string;
+  /** Downscaled JPEG as base64, sent to the AI. */
+  base64: string;
+};
+
+export const CATEGORIES = [
+  'Produce',
+  'Dairy & eggs',
+  'Meat & fish',
+  'Bread & grains',
+  'Frozen',
+  'Pantry & sauces',
+  'Drinks',
+  'Other',
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
+
+export type Ingredient = {
+  id: string;
+  /** What the user sees, e.g. "Cheddar". */
+  name: string;
+  /** Generic name used to search the recipe collection, e.g. "Cheddar Cheese". */
+  searchTerm: string;
+  category: Category;
+};
+
+export type RecipeIngredient = { name: string; measure: string };
+
+export type Recipe = {
+  id: string;
+  name: string;
+  imageUrl: string;
+  category: string;
+  cuisine: string;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  sourceUrl?: string;
+  youtubeUrl?: string;
+};
+
+/** A recipe from the collection, with the AI's view of how well it fits the fridge. */
+export type Suggestion = {
+  recipe: Recipe;
+  fromFridge: string[];
+  missing: string[];
+  minutes: number;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  why: string;
+};

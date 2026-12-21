@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><clipPath id="l"><rect x="0" y="0" width="64" height="128"/></clipPath><clipPath id="r"><rect x="64" y="0" width="64" height="128"/></clipPath></defs>
+<rect width="128" height="128" rx="30" fill="#2E7D4F"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"><path d="M20 42V30a10 10 0 0 1 10-10h12"/><path d="M86 20h12a10 10 0 0 1 10 10v12"/><path d="M108 86v12a10 10 0 0 1-10 10H86"/><path d="M42 108H30a10 10 0 0 1-10-10V86"/></g>
+<g clip-path="url(#l)">
+<rect x="38" y="36" width="52" height="60" rx="9" fill="#FFFFFF"/>
+<rect x="43" y="41" width="42" height="50" rx="5" fill="#DDEFD9"/>
+<rect x="43" y="60" width="42" height="3" fill="#B5D3B0"/>
+<rect x="48" y="45" width="7" height="15" rx="2" fill="#FFFFFF" stroke="#C9DCC6" stroke-width="1.2"/>
+<circle cx="60" cy="54" r="6" fill="#E8564A"/><path d="M60 48c1-2 3-3 5-3" stroke="#3E8E41" stroke-width="2" fill="none" stroke-linecap="round"/>
+<rect x="47" y="70" width="5" height="17" rx="2.5" fill="#F08A3C"/><rect x="54" y="74" width="10" height="13" rx="3" fill="#7DB65C"/>
+<circle cx="50" cy="66" r="0" fill="none"/>
+</g>
+<g clip-path="url(#r)">
+<circle cx="64" cy="66" r="27" fill="#FFFFFF"/>
+<circle cx="64" cy="66" r="19" fill="#F3F1EA"/>
+<g transform="translate(5 1)"><path d="M62 52c8-3 17 0 19 7 2 6-1 12-8 14-5 1-8 4-11 4z" fill="#F2E3CF"/>
+<path d="M62 54.5c7-2.5 14 0 16 5.5 1.5 5-1 9.5-6.5 11-4 1-6.5 3.5-9.5 3.5z" fill="#9C4A2C"/>
+<g stroke="#6B2E1A" stroke-width="2" stroke-linecap="round"><path d="M66 58l6 7M65 64l5 6M70 56l6 7"/></g>
+</g>
+<circle cx="69" cy="80" r="3.2" fill="#E9B949"/><circle cx="75" cy="79" r="3" fill="#E9B949"/>
+<circle cx="83" cy="70" r="4" fill="#E8564A"/><circle cx="83" cy="70" r="1.7" fill="#F58A7E"/>
+<path d="M78 52c3 0 5 2 6 5" stroke="#3E8E41" stroke-width="2" fill="none" stroke-linecap="round"/>
+<g stroke="#3E8E41" stroke-width="1.6" stroke-linecap="round"><path d="M80 53l2-2M82 55l2-1"/></g>
+</g>
+<rect x="58" y="24" width="12" height="80" rx="6" fill="#F5D33F" opacity="0.3"/>
+<rect x="61.5" y="24" width="5" height="80" rx="2.5" fill="#F5D33F"/>
+</svg>
