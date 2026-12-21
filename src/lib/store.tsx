@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { getApiKey } from './apiKey';
 import { identifyFood, rankRecipes } from './claude';
+import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
 import { findCandidateRecipes } from './mealdb';
 import type { Category, Ingredient, Photo, Suggestion } from './types';
 
@@ -57,7 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const scanPhotos = useCallback(async (toScan: Photo[]) => {
     if (toScan.length === 0) return;
-    const found = await identifyFood(await requireKey(), toScan);
+    const found = DEMO ? await demoIdentifyFood(toScan) : await identifyFood(await requireKey(), toScan);
     setState((s) => {
       const merged = [...s.ingredients];
       for (const item of found) {
@@ -84,6 +85,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
 
   const findRecipes = useCallback(async () => {
+    if (DEMO) {
+      const demo = await demoFindRecipes(
+        state.ingredients.map((i) => i.name),
+        state.assumeStaples,
+      );
+      setState((s) => ({ ...s, suggestions: demo }));
+      return;
+    }
     const key = await requireKey();
     // The most useful ingredients come first (see identifyFood), so search with the top ones.
     const terms = state.ingredients.slice(0, 12).map((i) => i.searchTerm);
@@ -99,7 +108,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, suggestions }));
   }, [state.ingredients, state.assumeStaples]);
 
-  const startOver = useCallback(() => setState(initial), []);
+  // Keep the user's cooking preference when starting a new scan.
+  const startOver = useCallback(() => setState((s) => ({ ...initial, assumeStaples: s.assumeStaples })), []);
 
   const value = useMemo<Store>(
     () => ({
@@ -113,7 +123,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       findRecipes,
       startOver,
     }),
-    [state, addPhotos, removePhoto, scanPhotos, addIngredient, removeIngredient, setAssumeStaples, findRecipes, startOver],
+    [
+      state,
+      addPhotos,
+      removePhoto,
+      scanPhotos,
+      addIngredient,
+      removeIngredient,
+      setAssumeStaples,
+      findRecipes,
+      startOver,
+    ],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
