@@ -1,9 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
+import { foodIcon } from '../lib/foodIcon';
 import { amounts, groupByCategory, toText, type ShoppingItem } from '../lib/shoppingList';
 import { useShoppingList } from '../lib/shoppingListStore';
 import { colors } from '../theme';
@@ -120,6 +122,15 @@ function Row({
         <View style={[styles.check, item.checked && styles.checkOn]}>
           {item.checked ? <Feather name="check" size={16} color="#FFFFFF" /> : null}
         </View>
+        <View style={[styles.food, item.checked && { opacity: 0.5 }]}>
+          <MaterialCommunityIcons
+            name={foodIcon(item.name, item.category)}
+            size={20}
+            color={colors.accent}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[styles.name, item.checked && styles.nameDone]}>
             {item.name}
@@ -165,6 +176,14 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 2,
     borderColor: colors.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  food: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
