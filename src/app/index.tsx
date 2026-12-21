@@ -125,7 +125,17 @@ export default function FridgeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <View style={styles.pad}>
-        <Header title="Your fridge" right={settingsButton} />
+        <Header
+          title="Your fridge"
+          left={
+            // The fridge comes back from the last visit, so this screen, not Welcome, is often the first one seen.
+            <View style={styles.topButtons}>
+              <IconButton icon="clock" label="Recipes you cooked before" onPress={() => router.push('/cooked')} />
+              <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
+            </View>
+          }
+          right={settingsButton}
+        />
       </View>
       <ScrollView contentContainerStyle={[styles.pad, styles.content]} keyboardShouldPersistTaps="handled">
         {scanning > 0 && store.ingredients.length === 0 ? (
