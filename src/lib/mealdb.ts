@@ -1,3 +1,4 @@
+import { splitLongSteps } from './recipeDetail';
 import type { Recipe } from './types';
 
 // TheMealDB: free recipe collection with a photo for every dish.
@@ -33,10 +34,13 @@ function toRecipe(m: MealFull): Recipe {
     const name = m[`strIngredient${i}`]?.trim();
     if (name) ingredients.push({ name, measure: m[`strMeasure${i}`]?.trim() ?? '' });
   }
-  const steps = (m.strInstructions ?? '')
-    .split(/\r?\n+/)
-    .map((s) => s.replace(/^\s*(step\s*)?\d+[.):]?\s*/i, '').trim())
-    .filter((s) => s.length > 2);
+  // Some recipes come as one long paragraph: split those into shorter steps.
+  const steps = splitLongSteps(
+    (m.strInstructions ?? '')
+      .split(/\r?\n+/)
+      .map((s) => s.replace(/^\s*(step\s*)?\d+[.):]?\s*/i, '').trim())
+      .filter((s) => s.length > 2),
+  );
   return {
     id: m.idMeal ?? '',
     name: m.strMeal ?? 'Recipe',

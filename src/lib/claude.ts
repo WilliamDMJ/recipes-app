@@ -176,8 +176,25 @@ const RANK_SCHEMA = {
           minutes: { type: 'integer' },
           difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard'] },
           why: { type: 'string' },
+          servings: { type: 'integer' },
+          prepMinutes: { type: 'integer' },
+          cookMinutes: { type: 'integer' },
+          calories: { type: 'integer' },
+          tip: { type: 'string' },
         },
-        required: ['id', 'fromFridge', 'missing', 'minutes', 'difficulty', 'why'],
+        required: [
+          'id',
+          'fromFridge',
+          'missing',
+          'minutes',
+          'difficulty',
+          'why',
+          'servings',
+          'prepMinutes',
+          'cookMinutes',
+          'calories',
+          'tip',
+        ],
         additionalProperties: false,
       },
     },
@@ -200,7 +217,9 @@ export async function rankRecipes(
   const list = candidates
     .map(
       (r) =>
-        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`,
+        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients
+          .map((i) => `${i.name}${i.measure ? ` (${i.measure})` : ''}`)
+          .join(', ')}`,
     )
     .join('\n');
   const staples = assumePantryStaples
@@ -228,7 +247,11 @@ For each pick give:
 - "missing": recipe ingredients they don't have, in plain words (empty if none)
 - "minutes": a realistic total cooking time
 - "difficulty": Easy, Medium or Hard
-- "why": one short, friendly sentence on why it fits (at most 15 words)`;
+- "why": one short, friendly sentence on why it fits (at most 15 words)
+- "servings": how many people the recipe's amounts serve
+- "prepMinutes" and "cookMinutes": realistic hands-on prep time and cooking time (they add up to "minutes")
+- "calories": a rough estimate of calories per serving
+- "tip": one practical cook's tip for this dish (at most 20 words)`;
 
   const { data: result } = await askForJson<RankResult>(apiKey, [{ type: 'text', text }], RANK_SCHEMA);
   const byId = new Map(candidates.map((r) => [r.id, r]));

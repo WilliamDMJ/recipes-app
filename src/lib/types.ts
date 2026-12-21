@@ -70,4 +70,14 @@ export type Suggestion = {
   why: string;
   /** Use-soon items this recipe uses up, named as in the fridge list. */
   usesUp?: string[];
+  /** How many people the amounts are for. */
+  servings?: number;
+  /** Hands-on time before cooking (chopping, mixing), in minutes. */
+  prepMinutes?: number;
+  /** Time on the hob or in the oven, in minutes. */
+  cookMinutes?: number;
+  /** Rough estimate of calories per serving. */
+  calories?: number;
+  /** One helpful tip for getting it right. */
+  tip?: string;
 };
