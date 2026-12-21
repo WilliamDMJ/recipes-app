@@ -1,3 +1,4 @@
+import { goBack } from '../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -18,7 +19,7 @@ export default function FavoritesScreen() {
       <View style={styles.pad}>
         <Header
           title="Favorites"
-          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
         />
       </View>
       <FlatList

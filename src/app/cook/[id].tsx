@@ -1,6 +1,7 @@
+import { goBack } from '../../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import { useKeepAwake } from 'expo-keep-awake';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   FlatList,
@@ -47,7 +48,7 @@ export default function CookScreen() {
   if (!s) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 12, paddingHorizontal: 20, gap: 16 }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />
         <Text style={styles.body}>This recipe is no longer available. Go back and search again.</Text>
       </View>
     );
@@ -80,7 +81,7 @@ export default function CookScreen() {
       return next;
     });
 
-  const close = <IconButton icon="x" label="Leave cooking mode" onPress={() => router.back()} />;
+  const close = <IconButton icon="x" label="Leave cooking mode" onPress={() => goBack()} />;
 
   if (phase === 'ingredients') {
     const allReady = checked.size === recipe.ingredients.length;
@@ -153,7 +154,7 @@ export default function CookScreen() {
         </Text>
         <Text style={[styles.meta, { textAlign: 'center' }]}>That was the last step.</Text>
         <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 16 }}>
-          <PrimaryButton title="Finish" icon="check" onPress={() => router.back()} style={styles.bigButton} />
+          <PrimaryButton title="Finish" icon="check" onPress={() => goBack()} style={styles.bigButton} />
           <SecondaryButton title="Back to the steps" icon="chevron-left" onPress={() => setPhase('steps')} />
         </View>
       </View>

@@ -1,3 +1,4 @@
+import { goBack } from '../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -48,7 +49,7 @@ function TastesForm() {
 
   function leave() {
     if (firstLaunch) router.replace('/');
-    else router.back();
+    else goBack();
   }
 
   function done() {
@@ -71,7 +72,7 @@ function TastesForm() {
       <View style={styles.pad}>
         <Header
           title="Your tastes"
-          left={firstLaunch ? undefined : <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          left={firstLaunch ? undefined : <IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
           right={
             firstLaunch ? (
               <Pressable accessibilityRole="button" onPress={skip} hitSlop={8}>

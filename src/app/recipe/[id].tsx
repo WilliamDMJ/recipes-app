@@ -1,3 +1,4 @@
+import { goBack } from '../../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -34,7 +35,7 @@ export default function RecipeScreen() {
   if (!s) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 12, paddingHorizontal: 20, gap: 16 }]}>
-        <IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />
         <Text style={styles.body}>This recipe is no longer available. Go back and search again.</Text>
       </View>
     );
@@ -56,7 +57,7 @@ export default function RecipeScreen() {
             accessibilityLabel={`Photo of ${recipe.name}`}
           />
           <View style={[styles.heroButtons, { top: insets.top + 8 }]}>
-            <IconButton icon="chevron-left" label="Back to recipes" onPress={() => router.back()} />
+            <IconButton icon="chevron-left" label="Back to recipes" onPress={() => goBack()} />
             <View style={{ flex: 1 }} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <FavoriteButton saved={saved} name={recipe.name} onPress={() => toggleFavorite(s)} />

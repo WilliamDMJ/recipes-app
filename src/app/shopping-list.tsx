@@ -1,6 +1,6 @@
+import { goBack } from '../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,7 +35,7 @@ export default function ShoppingListScreen() {
       <View style={styles.pad}>
         <Header
           title="Shopping list"
-          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
           right={toBuy > 0 ? <IconButton icon="share" label="Share list" onPress={share} /> : undefined}
         />
       </View>

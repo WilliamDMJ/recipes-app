@@ -1,3 +1,4 @@
+import { goBack } from '../lib/nav';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export default function RecipesScreen() {
       <View style={styles.pad}>
         <Header
           title="Recipes for you"
-          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />

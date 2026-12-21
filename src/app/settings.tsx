@@ -1,3 +1,4 @@
+import { goBack } from '../lib/nav';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -36,7 +37,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      <Header title="Settings" left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />} />
+      <Header title="Settings" left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />} />
       <ScrollView
         contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
