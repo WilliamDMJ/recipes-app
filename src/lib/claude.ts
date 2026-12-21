@@ -1,32 +1,56 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { CATEGORIES, type Ingredient, type Photo, type Recipe, type Suggestion } from './types';
 
-const MODEL = 'claude-opus-5-5';
+export const DEFAULT_MODEL = 'claude-opus-5-5';
 
-function makeClient(apiKey: string) {
+/** Which model to use and how hard it thinks. The app uses the defaults; the scan test tries others. */
+export type ModelOptions = {
+  model?: string;
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+};
+
+/** What one request cost, as the API reports it. */
+export type Usage = { model: string; inputTokens: number; outputTokens: number };
+
+// Claude Haiku has no server-side fallback; the other current models do.
+const supportsFallback = (model: string) => !model.startsWith('claude-haiku');
+
+function makeClient(apiKey: string | undefined) {
   // The key is the user's own (see apiKey.ts), so calling from the device is acceptable
-  // for this first version.
+  // for this first version. With no key (the scan test), the SDK reads ANTHROPIC_API_KEY
+  // or an `ant auth login` sign-in.
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 }
 
 type Content = Anthropic.Beta.Messages.BetaContentBlockParam[];
 
 /** One request that must answer with JSON matching `schema`. */
-async function askForJson<T>(apiKey: string, content: Content, schema: Record<string, unknown>): Promise<T> {
+async function askForJson<T>(
+  apiKey: string | undefined,
+  content: Content,
+  schema: Record<string, unknown>,
+  { model = DEFAULT_MODEL, effort = 'medium' }: ModelOptions = {},
+): Promise<{ data: T; usage: Usage }> {
   const response = await makeClient(apiKey).beta.messages.create({
-    model: MODEL,
+    model,
     max_tokens: 16000,
     // If a safety check declines the request, the API retries it on a fallback model.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+    ...(supportsFallback(model)
+      ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
+      : {}),
+    output_config: { effort, format: { type: 'json_schema', schema } },
     messages: [{ role: 'user', content }],
   });
   if (response.stop_reason === 'refusal') throw new Error('The AI could not help with this request.');
   if (response.stop_reason === 'max_tokens') throw new Error('The AI answer was cut off. Please try again.');
   const text = response.content.find((block) => block.type === 'text');
   if (!text || text.type !== 'text') throw new Error('The AI returned no answer.');
-  return JSON.parse(text.text) as T;
+  const usage = {
+    model: response.model,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+  };
+  return { data: JSON.parse(text.text) as T, usage };
 }
 
 const IDENTIFY_SCHEMA = {
@@ -50,8 +74,19 @@ const IDENTIFY_SCHEMA = {
   additionalProperties: false,
 };
 
+export type FoundItem = Omit<Ingredient, 'id'>;
+
 /** Lists the food in one or more photos of a fridge, freezer or cupboard. */
-export async function identifyFood(apiKey: string, photos: Photo[]): Promise<Omit<Ingredient, 'id'>[]> {
+export async function identifyFood(apiKey: string, photos: Photo[]): Promise<FoundItem[]> {
+  return (await identifyFoodWithUsage(apiKey, photos)).items;
+}
+
+/** Same as identifyFood, with a choice of model and the token usage. Used by the scan test. */
+export async function identifyFoodWithUsage(
+  apiKey: string | undefined,
+  photos: Pick<Photo, 'base64'>[],
+  options?: ModelOptions,
+): Promise<{ items: FoundItem[]; usage: Usage }> {
   const content: Content = [];
   photos.forEach((photo, i) => {
     content.push({ type: 'text', text: `Photo ${i + 1}:` });
@@ -68,8 +103,8 @@ export async function identifyFood(apiKey: string, photos: Photo[]): Promise<Omi
 - And "category": the one group it belongs in. Fresh fruit, vegetables and herbs are Produce; milk, cheese, yogurt, butter and eggs are "Dairy & eggs"; anything in a freezer is Frozen; jars, condiments, sauces, spreads, oils and tins are "Pantry & sauces".
 - Order the list with the items most useful for cooking a meal first (proteins, vegetables, dairy), condiments and drinks last.`,
   });
-  const result = await askForJson<{ items: Omit<Ingredient, 'id'>[] }>(apiKey, content, IDENTIFY_SCHEMA);
-  return result.items;
+  const { data, usage } = await askForJson<{ items: FoundItem[] }>(apiKey, content, IDENTIFY_SCHEMA, options);
+  return { items: data.items, usage };
 }
 
 const RANK_SCHEMA = {
@@ -127,7 +162,7 @@ For each pick give:
 - "difficulty": Easy, Medium or Hard
 - "why": one short, friendly sentence on why it fits (at most 15 words)`;
 
-  const result = await askForJson<RankResult>(apiKey, [{ type: 'text', text }], RANK_SCHEMA);
+  const { data: result } = await askForJson<RankResult>(apiKey, [{ type: 'text', text }], RANK_SCHEMA);
   const byId = new Map(candidates.map((r) => [r.id, r]));
   return result.suggestions.flatMap(({ id, ...rest }) => {
     const recipe = byId.get(id);
