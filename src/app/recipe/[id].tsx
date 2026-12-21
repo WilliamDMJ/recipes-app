@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, Tag, styles as ui } from '../../components/ui';
+import { IconButton, PrimaryButton, Tag, styles as ui } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { colors } from '../../theme';
 
@@ -52,6 +52,12 @@ export default function RecipeScreen() {
               {recipe.cuisine && recipe.cuisine !== 'Unknown' ? ` · ${recipe.cuisine}` : ''}
             </Text>
           </View>
+
+          <PrimaryButton
+            title="Start cooking"
+            icon="play"
+            onPress={() => router.push({ pathname: '/cook/[id]', params: { id: recipe.id } })}
+          />
 
           <View style={{ gap: 8 }}>
             <Text style={styles.section}>From your fridge</Text>
