@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Fridge Chef",
-    "slug": "fridge-chef",
+    "name": "Pantri",
+    "slug": "pantri",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -28,12 +28,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fridge Chef uses your photos to spot the food in your fridge.",
-          "cameraPermission": "Fridge Chef uses the camera to take photos of your fridge."
+          "photosPermission": "Pantri uses your photos to spot the food in your fridge.",
+          "cameraPermission": "Pantri uses the camera to take photos of your fridge."
         }
       ]
     ],
-    "scheme": "fridgechef",
+    "scheme": "pantri",
     "experiments": {
       "typedRoutes": false
     }
