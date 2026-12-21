@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# scan test: your own fridge photos and results stay on your computer
+/scan-test/fridges/
+/scan-test/results-*.md
