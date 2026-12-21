@@ -39,7 +39,12 @@ export default function RecipesScreen() {
         <Header
           title="Recipes for you"
           left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
-          right={<ShoppingListButton />}
+          right={
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
+              <ShoppingListButton />
+            </View>
+          }
         />
       </View>
       <FlatList

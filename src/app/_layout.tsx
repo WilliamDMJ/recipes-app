@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { FavoritesProvider } from '../lib/favorites';
 import { ShoppingListProvider } from '../lib/shoppingListStore';
 import { StoreProvider } from '../lib/store';
 import { TastesProvider } from '../lib/tastesStore';
@@ -11,10 +12,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <TastesProvider>
         <StoreProvider>
-          <ShoppingListProvider>
-            <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
-          </ShoppingListProvider>
+          <FavoritesProvider>
+            <ShoppingListProvider>
+              <StatusBar style="dark" />
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+            </ShoppingListProvider>
+          </FavoritesProvider>
         </StoreProvider>
       </TastesProvider>
     </SafeAreaProvider>
