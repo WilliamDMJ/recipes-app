@@ -36,6 +36,8 @@
           box-shadow: 0 20px 60px rgba(28, 43, 34, 0.25);
           transform: translateZ(0);
         }
+        /* Round the screen's own corners, and those of panels that slide up over it. */
+        body > * { clip-path: inset(0 round 36px); }
       }
     </style>
   <link rel="icon" href="/recipes-app/favicon.ico"/></head>
