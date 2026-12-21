@@ -7,6 +7,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { ShoppingListButton } from '../components/ShoppingListButton';
 import { Header, IconButton, Pill, styles as ui } from '../components/ui';
 import { useStore } from '../lib/store';
+import { applyTastes, isFavouriteCuisine } from '../lib/tastes';
+import { useTastes } from '../lib/tastesStore';
 import type { Suggestion } from '../lib/types';
 import { listNames } from '../lib/useItUp';
 import { colors } from '../theme';
@@ -24,8 +26,10 @@ function matches(s: Suggestion, filter: Filter) {
 export default function RecipesScreen() {
   const insets = useSafeAreaInsets();
   const { suggestions } = useStore();
+  const { tastes } = useTastes();
   const [filter, setFilter] = useState<Filter>('All');
-  const shown = suggestions.filter((s) => matches(s, filter));
+  const forYou = applyTastes(suggestions, tastes);
+  const shown = forYou.shown.filter((s) => matches(s, filter));
   // Only offer "Uses up food" when some recipe does.
   const filters = FILTERS.filter((f) => f !== 'Uses up food' || suggestions.some((s) => s.usesUp?.length));
 
@@ -43,20 +47,30 @@ export default function RecipesScreen() {
         keyExtractor={(s) => s.recipe.id}
         contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 16 }]}
         ListHeaderComponent={
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {filters.map((f) => (
-              <Pill key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
-            ))}
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              {filters.map((f) => (
+                <Pill key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
+              ))}
+            </View>
+            {forYou.hidden > 0 ? (
+              <Pressable accessibilityRole="button" onPress={() => router.push('/tastes')} style={styles.hiddenNote}>
+                <Text style={styles.hiddenText}>
+                  Hid {forYou.hidden} recipe{forYou.hidden === 1 ? '' : 's'} that don’t fit your tastes.{' '}
+                  <Text style={styles.hiddenLink}>Edit tastes</Text>
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         }
         ListEmptyComponent={<Text style={styles.empty}>No recipes match this filter.</Text>}
-        renderItem={({ item }) => <RecipeCard suggestion={item} />}
+        renderItem={({ item }) => <RecipeCard suggestion={item} favourite={isFavouriteCuisine(item.recipe, tastes)} />}
       />
     </View>
   );
 }
 
-function RecipeCard({ suggestion: s }: { suggestion: Suggestion }) {
+function RecipeCard({ suggestion: s, favourite }: { suggestion: Suggestion; favourite: boolean }) {
   const badge =
     s.missing.length === 0
       ? 'You have everything'
@@ -89,6 +103,7 @@ function RecipeCard({ suggestion: s }: { suggestion: Suggestion }) {
         <Text style={styles.meta}>
           {s.minutes} min · {s.difficulty}
           {s.recipe.cuisine && s.recipe.cuisine !== 'Unknown' ? ` · ${s.recipe.cuisine}` : ''}
+          {favourite ? <Text style={styles.favourite}> ♥ A favourite</Text> : null}
         </Text>
         <Text style={styles.why}>{s.why}</Text>
         {s.usesUp?.length ? (
@@ -141,5 +156,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   usesUpText: { fontSize: 13, fontWeight: '800', color: colors.soonText },
+  favourite: { color: colors.accent, fontWeight: '800' },
+  hiddenNote: { backgroundColor: colors.surfaceMuted, borderRadius: 14, padding: 12 },
+  hiddenText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  hiddenLink: { color: colors.accent, fontWeight: '800' },
   empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
 });

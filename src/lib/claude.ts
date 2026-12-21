@@ -111,9 +111,13 @@ export async function rankRecipes(
   assumePantryStaples: boolean,
   candidates: Recipe[],
   useSoon: string[] = [],
+  favouriteCuisines: string[] = [],
 ): Promise<Suggestion[]> {
   const list = candidates
-    .map((r) => `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`)
+    .map(
+      (r) =>
+        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`,
+    )
     .join('\n');
   const staples = assumePantryStaples
     ? 'Assume they also have basic pantry staples: salt, pepper, cooking oil, water, sugar, flour and common dried herbs and spices. Never list those as missing.'
@@ -121,9 +125,14 @@ export async function rankRecipes(
   const soon = useSoon.length
     ? `\nThese need using up in the next day or two, so strongly prefer recipes that use them: ${useSoon.join(', ')}. When a pick uses one, say so in "why".\n`
     : '';
+  const favourites = favouriteCuisines.length
+    ? `Their favourite cuisines are ${favouriteCuisines.join(', ')}: when two recipes fit about equally well, prefer those.`
+    : '';
   const text = `Someone has these ingredients at home: ${fridge.join(', ')}.
 ${staples}
 ${soon}
+${favourites}
+
 Here are recipes from a recipe collection:
 ${list}
 

@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -24,6 +24,7 @@ import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
 import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
+import { useTastes } from '../lib/tastesStore';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
 import { soonItems } from '../lib/useItUp';
 import { colors, radius } from '../theme';
@@ -33,6 +34,7 @@ type Filter = 'All' | Category;
 export default function FridgeScreen() {
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const tastes = useTastes();
   // Number of photo scans running right now.
   const [scanning, setScanning] = useState(0);
   const [finding, setFinding] = useState(false);
@@ -110,6 +112,10 @@ export default function FridgeScreen() {
     store.photos.length > 0 || store.ingredients.length > 0 ? (
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
     ) : undefined;
+
+  // First launch: ask about diet, allergies and favourite food before anything else.
+  if (!tastes.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (tastes.needsSetup) return <Redirect href="/tastes?setup=1" />;
 
   if (store.photos.length === 0 && store.ingredients.length === 0) {
     return (
