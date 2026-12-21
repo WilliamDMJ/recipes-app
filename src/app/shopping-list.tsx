@@ -4,6 +4,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
+import { ScreenEnter } from '../components/ScreenEnter';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, PrimaryButton, useUiStyles } from '../components/ui';
 import { foodIcon, tint } from '../lib/foodIcon';
@@ -32,72 +33,74 @@ export default function ShoppingListScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      <View style={styles.pad}>
-        <Header
-          title="Shopping list"
-          left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
-          right={toBuy > 0 ? <IconButton icon="share" label="Share list" onPress={share} /> : undefined}
-        />
-      </View>
-
-      <ScrollView
-        contentContainerStyle={[styles.pad, { gap: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.addRow}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={submit}
-            placeholder="Add an item"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Add an item to the shopping list"
-            returnKeyType="done"
-            style={styles.input}
+    <ScreenEnter>
+      <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.pad}>
+          <Header
+            title="Shopping list"
+            left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
+            right={toBuy > 0 ? <IconButton icon="share" label="Share list" onPress={share} /> : undefined}
           />
-          <IconButton icon="plus" label="Add item" onPress={submit} />
         </View>
 
-        {items.length === 0 ? (
-          <View style={[ui.card, styles.empty]}>
-            <Feather name="shopping-cart" size={28} color={colors.accent} />
-            <Text style={styles.emptyTitle}>Your list is empty</Text>
-            <Text style={styles.muted}>
-              Open a recipe and tap “Add missing to shopping list” to put everything you need here.
-            </Text>
+        <ScrollView
+          contentContainerStyle={[styles.pad, { gap: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.addRow}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              onSubmitEditing={submit}
+              placeholder="Add an item"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Add an item to the shopping list"
+              returnKeyType="done"
+              style={styles.input}
+            />
+            <IconButton icon="plus" label="Add item" onPress={submit} />
           </View>
-        ) : (
-          <>
-            <Text style={styles.muted}>
-              {toBuy === 0 ? 'All done. Nothing left to buy.' : `${toBuy} ${toBuy === 1 ? 'item' : 'items'} to buy`}
-            </Text>
-            {groupByCategory(items).map((group) => (
-              <View key={group.category} style={{ gap: 8 }}>
-                <Text style={styles.section}>{group.category}</Text>
-                <View style={[ui.card, { paddingHorizontal: 16 }]}>
-                  {group.items.map((item, i) => (
-                    <Row
-                      key={item.key}
-                      item={item}
-                      first={i === 0}
-                      onToggle={() => toggle(item.key)}
-                      onRemove={() => remove(item.key)}
-                    />
-                  ))}
-                </View>
-              </View>
-            ))}
-          </>
-        )}
-      </ScrollView>
 
-      {ticked > 0 ? (
-        <View style={[styles.pad, styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-          <PrimaryButton title={`Clear ${ticked} ticked off`} icon="check-circle" onPress={clearChecked} />
-        </View>
-      ) : null}
-    </View>
+          {items.length === 0 ? (
+            <View style={[ui.card, styles.empty]}>
+              <Feather name="shopping-cart" size={28} color={colors.accent} />
+              <Text style={styles.emptyTitle}>Your list is empty</Text>
+              <Text style={styles.muted}>
+                Open a recipe and tap “Add missing to shopping list” to put everything you need here.
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.muted}>
+                {toBuy === 0 ? 'All done. Nothing left to buy.' : `${toBuy} ${toBuy === 1 ? 'item' : 'items'} to buy`}
+              </Text>
+              {groupByCategory(items).map((group) => (
+                <View key={group.category} style={{ gap: 8 }}>
+                  <Text style={styles.section}>{group.category}</Text>
+                  <View style={[ui.card, { paddingHorizontal: 16 }]}>
+                    {group.items.map((item, i) => (
+                      <Row
+                        key={item.key}
+                        item={item}
+                        first={i === 0}
+                        onToggle={() => toggle(item.key)}
+                        onRemove={() => remove(item.key)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </>
+          )}
+        </ScrollView>
+
+        {ticked > 0 ? (
+          <View style={[styles.pad, styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+            <PrimaryButton title={`Clear ${ticked} ticked off`} icon="check-circle" onPress={clearChecked} />
+          </View>
+        ) : null}
+      </View>
+    </ScreenEnter>
   );
 }
 
