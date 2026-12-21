@@ -28,7 +28,6 @@ function matches(s: Suggestion, filter: Filter) {
 export default function RecipesScreen() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
   const { suggestions, moreRecipes, refreshRecipes } = useStore();
   const { tastes } = useTastes();
   const [filter, setFilter] = useState<Filter>('All');
@@ -77,22 +76,6 @@ export default function RecipesScreen() {
         contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 16 }]}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            <View style={styles.countRow}>
-              <Text style={styles.count}>
-                {shown.length} recipe{shown.length === 1 ? '' : 's'}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={refreshLabel}
-                accessibilityState={{ busy: refreshing }}
-                disabled={refreshing}
-                onPress={refresh}
-                style={styles.newLink}
-              >
-                <Feather name="refresh-cw" size={15} color={colors.accent} />
-                <Text style={styles.newLinkText}>{moreRecipes ? 'New recipes' : 'Start again'}</Text>
-              </Pressable>
-            </View>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {filters.map((f) => (
                 <Pill key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
@@ -235,7 +218,6 @@ const useStyles = makeStyles((colors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    count: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
     newLink: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -243,7 +225,6 @@ const useStyles = makeStyles((colors) =>
       paddingVertical: 6,
       paddingLeft: 8,
     },
-    newLinkText: { fontSize: 15, fontWeight: '800', color: colors.accent },
     footer: { gap: 12, marginTop: 8, alignItems: 'center' },
     footerText: {
       fontSize: 14,
