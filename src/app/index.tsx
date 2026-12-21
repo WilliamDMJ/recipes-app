@@ -259,11 +259,13 @@ function Scanning() {
   return (
     <View style={{ gap: 14 }}>
       {latest ? (
-        <View>
+        <View style={styles.scanPhoto}>
+          {/* Blurred copy fills the frame, so the sharp photo on top can show whole, uncropped. */}
+          <Image source={{ uri: latest.uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={24} />
           <Image
             source={{ uri: latest.uri }}
-            style={styles.scanPhoto}
-            contentFit="cover"
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
             accessibilityLabel="Your latest photo"
           />
           <View style={styles.scanBadge}>
@@ -638,7 +640,7 @@ const useStyles = makeStyles((colors) =>
     brandName: { fontSize: 38, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
     welcomeArt: { width: '100%', height: 260 },
     headline: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: colors.text },
-    scanPhoto: { width: '100%', height: 260, borderRadius: 24, backgroundColor: colors.surfaceMuted },
+    scanPhoto: { width: '100%', height: 320, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
     scanBadge: {
       position: 'absolute',
       left: 12,
