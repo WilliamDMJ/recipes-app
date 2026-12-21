@@ -1,9 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../lib/store';
 import type { Ingredient } from '../lib/types';
 import { choicesFor, unsureItems, unsureQuestion } from '../lib/unsure';
+import { Pressable } from './Pressable';
 import { makeStyles, radius, useTheme } from '../theme';
 import { useUiStyles } from './ui';
 

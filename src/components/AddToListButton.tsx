@@ -1,8 +1,9 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { foodIcon } from '../lib/foodIcon';
+import { Pressable } from './Pressable';
 import { guessCategory } from '../lib/guessCategory';
 import { makeStyles, useTheme } from '../theme';
 import { useUiStyles } from './ui';
