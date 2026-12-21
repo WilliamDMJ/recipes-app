@@ -168,6 +168,8 @@ const useStyles = makeStyles((colors) =>
     inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     input: {
       flex: 1,
+      // Lets the box shrink so the save button stays inside the card.
+      minWidth: 0,
       height: 46,
       borderRadius: 14,
       backgroundColor: colors.surface,
