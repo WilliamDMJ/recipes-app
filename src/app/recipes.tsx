@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ShoppingListButton } from '../components/ShoppingListButton';
 import { Header, IconButton, Pill, styles as ui } from '../components/ui';
 import { useStore } from '../lib/store';
 import type { Suggestion } from '../lib/types';
@@ -26,7 +27,11 @@ export default function RecipesScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <View style={styles.pad}>
-        <Header title="Recipes for you" left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />} />
+        <Header
+          title="Recipes for you"
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          right={<ShoppingListButton />}
+        />
       </View>
       <FlatList
         data={shown}

@@ -3,7 +3,10 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, Tag, styles as ui } from '../../components/ui';
+import { ShoppingListButton } from '../../components/ShoppingListButton';
+import { IconButton, SecondaryButton, Tag, styles as ui } from '../../components/ui';
+import { notYetOnList } from '../../lib/shoppingList';
+import { useShoppingList } from '../../lib/shoppingListStore';
 import { useStore } from '../../lib/store';
 import { colors } from '../../theme';
 
@@ -11,6 +14,7 @@ export default function RecipeScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { suggestions } = useStore();
+  const shoppingList = useShoppingList();
   const s = suggestions.find((x) => x.recipe.id === id);
 
   if (!s) {
@@ -38,6 +42,8 @@ export default function RecipeScreen() {
           />
           <View style={[styles.heroButtons, { top: insets.top + 8 }]}>
             <IconButton icon="chevron-left" label="Back to recipes" onPress={() => router.back()} />
+            <View style={{ flex: 1 }} />
+            <ShoppingListButton />
           </View>
         </View>
 
@@ -63,6 +69,12 @@ export default function RecipeScreen() {
                 <Tag key={name} label={`Missing: ${name}`} tone="warn" />
               ))}
             </View>
+            {s.missing.length > 0 ? (
+              <AddMissingButton
+                toAdd={notYetOnList(shoppingList.items, s).length}
+                onAdd={() => shoppingList.addRecipe(s)}
+              />
+            ) : null}
           </View>
 
           <View style={{ gap: 8 }}>
@@ -104,6 +116,20 @@ export default function RecipeScreen() {
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/** One tap puts every missing ingredient on the shopping list. */
+function AddMissingButton({ toAdd, onAdd }: { toAdd: number; onAdd: () => void }) {
+  if (toAdd === 0) {
+    return <SecondaryButton title="On your shopping list" icon="check" onPress={() => router.push('/shopping-list')} />;
+  }
+  return (
+    <SecondaryButton
+      title={toAdd === 1 ? 'Add missing to shopping list' : `Add ${toAdd} missing to shopping list`}
+      icon="shopping-cart"
+      onPress={onAdd}
+    />
   );
 }
 
