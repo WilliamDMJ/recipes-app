@@ -1,5 +1,14 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Read the briefing documents first
+
+`docs/` describes the product. Read the ones that matter for your change before writing code, and update them in the same PR:
+
+- `docs/product.md`: who the app is for, features, screens and user stories. A new feature needs a user story here.
+- `docs/design.md`: colours, type, components and rules. Use `useTheme()` colours and the shared components; never hard-code hex values.
+- `docs/architecture.md`: stack, code layout, data flow and privacy. A new library or data flow goes here.
+- `docs/evidence.md`: what we know about users and what is still an assumption.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

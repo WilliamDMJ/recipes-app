@@ -35,6 +35,10 @@ Each scan and each recipe search is one request to Claude, which costs a few cen
 
 `npm run demo` starts the app with sample fridge photos, ingredients and recipes, so you can tap through it without an API key or internet. Press `w` to open it in a browser. Try it in your browser: https://williamdmj.github.io/recipes-app/ (built from the `gh-pages` branch).
 
+## Product and design documents
+
+The [docs](docs/) folder holds the briefing documents: user research ([evidence.md](docs/evidence.md)), product requirements and user stories ([product.md](docs/product.md)), the design system ([design.md](docs/design.md)) and the technology stack ([architecture.md](docs/architecture.md)). [docs/README.md](docs/README.md) explains why each one is useful.
+
 ## How it's built
 
 - [Expo](https://expo.dev) SDK 58 and React Native, with Expo Router. Screens are in `src/app/`.
