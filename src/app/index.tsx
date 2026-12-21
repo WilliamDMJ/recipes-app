@@ -13,6 +13,8 @@ import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
 import { introPlayed } from '../lib/intro';
+import { useKitchen } from '../lib/kitchenStore';
+import { firstSetupStep } from '../lib/setup';
 import { useTastes } from '../lib/tastesStore';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
 import { soonItems } from '../lib/useItUp';
@@ -26,6 +28,7 @@ export default function FridgeScreen() {
   const insets = useSafeAreaInsets();
   const store = useStore();
   const tastes = useTastes();
+  const kitchen = useKitchen();
   // Number of photo scans running right now.
   const [scanning, setScanning] = useState(0);
   const [finding, setFinding] = useState(false);
@@ -104,11 +107,12 @@ export default function FridgeScreen() {
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
     ) : undefined;
 
-  // Each app start: the welcome animation. On first launch it then asks about diet,
-  // allergies and favourite food, before anything else.
+  // Each app start: the welcome animation. On first launch it then asks about diet, allergies
+  // and favourite food, the basics at home and the appliances, before anything else.
   if (!introPlayed()) return <Redirect href="/welcome" />;
-  if (!tastes.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
-  if (tastes.needsSetup) return <Redirect href="/tastes?setup=1" />;
+  if (!tastes.loaded || !kitchen.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  const setupStep = firstSetupStep(tastes.needsSetup, kitchen.needsSetup);
+  if (setupStep) return <Redirect href={setupStep} />;
 
   if (store.photos.length === 0 && store.ingredients.length === 0) {
     return (

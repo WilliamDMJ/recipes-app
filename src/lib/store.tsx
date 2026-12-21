@@ -5,6 +5,8 @@ import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
 import { guessCategory } from './guessCategory';
 import { loadRecipes, searchRecipeIds } from './mealdb';
 import { hasUnseen, nextUnseen, RECIPES_PER_BATCH } from './recipeBatches';
+import { dropBasicsFromMissing, fitsAppliances } from './kitchen';
+import { useKitchen } from './kitchenStore';
 import { fitsTastes, hasAnyTastes } from './tastes';
 import { useTastes } from './tastesStore';
 import type { Category, Guess, Ingredient, Photo, Suggestion } from './types';
@@ -21,7 +23,6 @@ type State = {
   photos: Photo[];
   scannedPhotoIds: string[];
   ingredients: Ingredient[];
-  assumeStaples: boolean;
   /** The recipes on screen now: at most 10 (RECIPES_PER_BATCH). */
   suggestions: Suggestion[];
   /** Every recipe shown or looked at for this scan, so "Show 10 new recipes" never repeats one. */
@@ -43,7 +44,6 @@ type Store = State & {
   answerUnsure: (id: string, answer: Guess) => void;
   /** The user typed what an unsure item is, e.g. "it's sour cream". */
   explainUnsure: (id: string, text: string) => Promise<void>;
-  setAssumeStaples: (value: boolean) => void;
   /** Finds the best 10 recipes for the ingredients. */
   findRecipes: () => Promise<void>;
   /**
@@ -63,7 +63,6 @@ const initial: State = {
   photos: [],
   scannedPhotoIds: [],
   ingredients: [],
-  assumeStaples: true,
   suggestions: [],
   seenRecipeIds: [],
   moreRecipes: false,
@@ -79,6 +78,9 @@ type Batch = {
   anyFitTastes: boolean;
 };
 
+const NO_APPLIANCE_FIT =
+  'The recipes found all need an appliance you haven’t ticked. Try adding more ingredients, or check Appliances in Settings.';
+
 async function requireKey(): Promise<string> {
   const key = await getApiKey();
   if (!key) throw new MissingKeyError();
@@ -88,6 +90,7 @@ async function requireKey(): Promise<string> {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
   const { tastes } = useTastes();
+  const { kitchen } = useKitchen();
 
   const addPhotos = useCallback((photos: Photo[]) => {
     setState((s) => ({ ...s, photos: [...s.photos, ...photos] }));
@@ -165,7 +168,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [state.ingredients, answerUnsure],
   );
 
-  const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
 
   // Every recipe found for the current ingredients, best first: full suggestions in demo mode,
   // recipe ids from the collection otherwise (details are loaded a batch at a time).
@@ -200,19 +202,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const batchIds = nextUnseen(ids, nowSeen, sameId, lookAt);
         if (batchIds.length === 0) break;
         nowSeen = [...nowSeen, ...batchIds];
-        const candidates = (await loadRecipes(batchIds)).filter((r) => fitsTastes(r, tastes));
+        const candidates = (await loadRecipes(batchIds)).filter(
+          (r) => fitsTastes(r, tastes) && fitsAppliances(r, kitchen.appliances),
+        );
         if (candidates.length === 0) continue;
         anyFitTastes = true;
         const ranked = await rankRecipes(
           key,
           state.ingredients.map((i) => i.name),
-          state.assumeStaples,
+          kitchen.basics,
           candidates,
           soon.map((i) => i.name),
           tastes.cuisines,
         );
         if (ranked.length > 0) {
-          const batch = putUseItUpFirst(ranked.slice(0, RECIPES_PER_BATCH), state.ingredients);
+          const batch = putUseItUpFirst(
+            dropBasicsFromMissing(ranked.slice(0, RECIPES_PER_BATCH), kitchen.basics),
+            state.ingredients,
+          );
           return {
             batch,
             seen: nowSeen,
@@ -223,15 +230,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return { batch: [], seen: nowSeen, more: false, anyFitTastes };
     },
-    [state.ingredients, state.assumeStaples, tastes],
+    [state.ingredients, kitchen, tastes],
   );
 
   const findRecipes = useCallback(async () => {
     if (DEMO) {
-      const demo = await demoFindRecipes(
+      const found = await demoFindRecipes(
         state.ingredients.map((i) => i.name),
-        state.assumeStaples,
+        kitchen.basics,
       );
+      const demo = found.filter((s) => fitsAppliances(s.recipe, kitchen.appliances));
+      if (found.length > 0 && demo.length === 0) throw new Error(NO_APPLIANCE_FIT);
       pool.current = {
         demo: putUseItUpFirst(demo, state.ingredients),
         ids: [],
@@ -249,7 +258,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { batch, seen, more, anyFitTastes } = await pickBatch([]);
     if (!anyFitTastes)
       throw new Error(
-        'None of the recipes found fit your tastes. Try adding more ingredients, or change your tastes in Settings.',
+        'None of the recipes found fit your tastes and appliances. Try adding more ingredients, or change them in Settings.',
       );
     if (batch.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
     setState((s) => ({
@@ -258,7 +267,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       seenRecipeIds: seen,
       moreRecipes: more,
     }));
-  }, [state.ingredients, state.assumeStaples, pickBatch]);
+  }, [state.ingredients, kitchen, pickBatch]);
 
   const refreshRecipes = useCallback(async () => {
     // Once every recipe has been shown, go round again from the best ones.
@@ -278,8 +287,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   }, [state.moreRecipes, state.seenRecipeIds, pickBatch]);
 
-  // Keep the user's cooking preference when starting a new scan.
-  const startOver = useCallback(() => setState((s) => ({ ...initial, assumeStaples: s.assumeStaples })), []);
+  const startOver = useCallback(() => setState(initial), []);
 
   const value = useMemo<Store>(
     () => ({
@@ -292,7 +300,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleUseSoon,
       answerUnsure,
       explainUnsure,
-      setAssumeStaples,
       findRecipes,
       refreshRecipes,
       startOver,
@@ -307,7 +314,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleUseSoon,
       answerUnsure,
       explainUnsure,
-      setAssumeStaples,
       findRecipes,
       refreshRecipes,
       startOver,

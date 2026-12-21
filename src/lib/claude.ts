@@ -209,7 +209,8 @@ type RankResult = { suggestions: (Omit<Suggestion, 'recipe'> & { id: string })[]
 export async function rankRecipes(
   apiKey: string,
   fridge: string[],
-  assumePantryStaples: boolean,
+  /** Basics the person keeps at home (salt, oil...), from Settings. */
+  basics: string[],
   candidates: Recipe[],
   useSoon: string[] = [],
   favouriteCuisines: string[] = [],
@@ -222,9 +223,9 @@ export async function rankRecipes(
           .join(', ')}`,
     )
     .join('\n');
-  const staples = assumePantryStaples
-    ? 'Assume they also have basic pantry staples: salt, pepper, cooking oil, water, sugar, flour and common dried herbs and spices. Never list those as missing.'
-    : 'Assume they have only salt, pepper and water besides what is listed.';
+  const staples = basics.length
+    ? `They also keep these basics at home: ${basics.join(', ').toLowerCase()}, and water. Never list those as missing.`
+    : 'Besides what is listed they only have water: list anything else a recipe needs, even salt or oil, as missing.';
   const soon = useSoon.length
     ? `\nThese need using up in the next day or two, so strongly prefer recipes that use them: ${useSoon.join(', ')}. When a pick uses one, say so in "why".\n`
     : '';

@@ -7,6 +7,7 @@ import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, PrimaryButton, useUiStyles } from '../components/ui';
 import { ALLERGIES, COMMON_DISLIKES, CUISINES, DIETS, type Tastes } from '../lib/tastes';
+import { afterSetupStep, stepLabel } from '../lib/setup';
 import { useTastes } from '../lib/tastesStore';
 import { makeStyles, useTheme } from '../theme';
 
@@ -49,7 +50,7 @@ function TastesForm() {
   }
 
   function leave() {
-    if (firstLaunch) router.replace('/');
+    if (firstLaunch) router.replace(afterSetupStep('/tastes'));
     else goBack();
   }
 
@@ -89,6 +90,7 @@ function TastesForm() {
       >
         {firstLaunch ? (
           <View style={{ gap: 6 }}>
+            <Text style={styles.step}>{stepLabel('/tastes')}</Text>
             <Text style={styles.title}>Tell us what you like</Text>
             <Text style={styles.help}>
               We’ll hide recipes that don’t suit you and show your favourites first. You can change this any time in
@@ -154,7 +156,11 @@ function TastesForm() {
         </Section>
       </ScrollView>
       <View style={[styles.pad, { paddingBottom: insets.bottom + 12, paddingTop: 8 }]}>
-        <PrimaryButton title={firstLaunch ? 'Start cooking' : 'Save'} icon="check" onPress={done} />
+        <PrimaryButton
+          title={firstLaunch ? 'Next' : 'Save'}
+          icon={firstLaunch ? 'arrow-right' : 'check'}
+          onPress={done}
+        />
       </View>
     </KeyboardAvoidingView>
   );
@@ -197,6 +203,7 @@ const useStyles = makeStyles((colors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     pad: { paddingHorizontal: 20 },
     title: { fontSize: 24, fontWeight: '800', color: colors.text },
+    step: { fontSize: 13, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.6 },
     card: { padding: 18, gap: 12 },
     label: { fontSize: 16, fontWeight: '800', color: colors.text },
     help: { fontSize: 14, lineHeight: 20, color: colors.textMuted },

@@ -19,6 +19,8 @@ import { Pressable } from '../components/Pressable';
 import { PrimaryButton, SecondaryButton } from '../components/ui';
 import { isValidEmail, MIN_PASSWORD, useAccount } from '../lib/account';
 import { markIntroPlayed } from '../lib/intro';
+import { useKitchen } from '../lib/kitchenStore';
+import { firstSetupStep } from '../lib/setup';
 import { useTastes } from '../lib/tastesStore';
 import { makeStyles, radius, useTheme } from '../theme';
 
@@ -40,7 +42,8 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const account = useAccount();
   const tastes = useTastes();
-  const loaded = account.loaded && tastes.loaded;
+  const kitchen = useKitchen();
+  const loaded = account.loaded && tastes.loaded && kitchen.loaded;
   const needsAuth = loaded && account.status === 'none';
 
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
@@ -58,8 +61,19 @@ export default function WelcomeScreen() {
   const [screenHeight, setScreenHeight] = useState(0);
   const [hero, setHero] = useState<{ y: number; height: number } | null>(null);
 
-  function next() {
-    router.replace(tastes.needsSetup ? '/tastes?setup=1' : '/');
+  /**
+   * On to the setup questions (Your tastes, basics, appliances) if any are still to answer,
+   * else home. Someone who has just signed up is new here, so they always get the questions,
+   * starting from what this phone already has saved.
+   */
+  function next(signedUp = false) {
+    if (signedUp) {
+      tastes.restartSetup();
+      kitchen.restartSetup();
+      router.replace('/tastes?setup=1');
+      return;
+    }
+    router.replace(firstSetupStep(tastes.needsSetup, kitchen.needsSetup) ?? '/');
   }
 
   useEffect(() => {
@@ -107,7 +121,7 @@ export default function WelcomeScreen() {
       }).start();
       return;
     }
-    const t = setTimeout(next, 450);
+    const t = setTimeout(() => next(), 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished, loaded, needsAuth]);
@@ -220,7 +234,7 @@ export default function WelcomeScreen() {
 
 type Mode = 'signup' | 'login';
 
-function AuthForm({ onDone }: { onDone: () => void }) {
+function AuthForm({ onDone }: { onDone: (signedUp: boolean) => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const { signIn, continueAsGuest } = useAccount();
@@ -236,12 +250,12 @@ function AuthForm({ onDone }: { onDone: () => void }) {
     setError(null);
     // No account server yet: this only remembers the email on this phone.
     signIn(email, mode === 'signup' ? name : undefined);
-    onDone();
+    onDone(mode === 'signup');
   }
 
   function guest() {
     continueAsGuest();
-    onDone();
+    onDone(false);
   }
 
   function switchTo(m: Mode) {
