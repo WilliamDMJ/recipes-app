@@ -9,8 +9,12 @@ export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 const uri = (module: number) => Asset.fromModule(module).uri;
 
-/** Name, type, and for food that looks past its best, what the AI would say about it. */
-type DemoFood = [name: string, category: Category, useSoonNote?: string];
+/** Something else the AI thinks an item could be. */
+type DemoAlternative = [name: string, category: Category];
+/** For items the AI isn't sure about: why, and what else they could be. */
+type DemoUnsure = { note: string; alternatives: DemoAlternative[] };
+/** Name, type, for food that looks past its best what the AI would say about it, and whether it is unsure. */
+type DemoFood = [name: string, category: Category, useSoonNote?: string, unsure?: DemoUnsure];
 type DemoPhoto = { name: string; image: number; food: DemoFood[] };
 
 const PHOTOS: DemoPhoto[] = [
@@ -22,7 +26,12 @@ const PHOTOS: DemoPhoto[] = [
       ['Spinach', 'Produce', 'Leaves look wilted'],
       ['Carrots', 'Produce'],
       ['Eggs', 'Dairy & eggs'],
-      ['Feta', 'Dairy & eggs'],
+      [
+        'Feta',
+        'Dairy & eggs',
+        undefined,
+        { note: 'White block, label hidden', alternatives: [['Halloumi', 'Dairy & eggs'], ['Tofu', 'Other']] },
+      ],
       ['Bread', 'Bread & grains'],
     ],
   },
@@ -33,7 +42,12 @@ const PHOTOS: DemoPhoto[] = [
       ['Milk', 'Dairy & eggs'],
       ['Butter', 'Dairy & eggs'],
       ['Cheddar', 'Dairy & eggs'],
-      ['Yogurt', 'Dairy & eggs', 'Opened pot'],
+      [
+        'Yogurt',
+        'Dairy & eggs',
+        'Opened pot',
+        { note: 'Pink pot, can’t read the label', alternatives: [['Sour cream', 'Dairy & eggs']] },
+      ],
       ['Lemon', 'Produce'],
       ['Chicken thighs', 'Meat & fish'],
       ['Mustard', 'Pantry & sauces'],
@@ -71,12 +85,20 @@ export async function demoIdentifyFood(photos: Photo[]): Promise<Omit<Ingredient
   await wait(1800 + 900 * photos.length);
   return photos.flatMap((p) => {
     const demo = PHOTOS[Number(p.base64.replace('demo:', ''))];
-    return (demo?.food ?? []).map(([name, category, useSoonNote]) => ({
+    return (demo?.food ?? []).map(([name, category, useSoonNote, unsure]) => ({
       name,
       searchTerm: name,
       category,
       useSoon: !!useSoonNote,
       useSoonNote,
+      unsure: unsure && {
+        note: unsure.note,
+        alternatives: unsure.alternatives.map(([altName, altCategory]) => ({
+          name: altName,
+          searchTerm: altName,
+          category: altCategory,
+        })),
+      },
     }));
   });
 }

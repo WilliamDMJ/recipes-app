@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QuickCheck } from '../components/QuickCheck';
 import { ShoppingListButton } from '../components/ShoppingListButton';
 import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, useUiStyles } from '../components/ui';
 import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
@@ -148,6 +149,8 @@ export default function FridgeScreen() {
             onRetry={unscannedPhotos.length > 0 && scanning === 0 ? () => scan(unscannedPhotos) : undefined}
           />
         ) : null}
+
+        {store.ingredients.length > 0 ? <QuickCheck /> : null}
 
         {store.ingredients.length > 0 ? <UseItUp /> : null}
 
@@ -528,15 +531,16 @@ function IngredientChip({
   const styles = useStyles();
   const ui = useUiStyles();
   return (
-    <View style={[styles.chip, item.useSoon && styles.chipSoon]}>
+    <View style={[styles.chip, item.unsure && styles.chipUnsure, item.useSoon && styles.chipSoon]}>
       <Pressable
         accessibilityRole="switch"
-        accessibilityLabel={`${item.name}, use soon`}
+        accessibilityLabel={`${item.name}${item.unsure ? ', not sure, see Quick check' : ''}, use soon`}
         accessibilityState={{ checked: !!item.useSoon }}
         onPress={onToggleSoon}
         style={({ pressed }) => [styles.chipMain, pressed && ui.pressed]}
       >
         {item.useSoon ? <Feather name="clock" size={15} color={colors.soonText} /> : null}
+        {item.unsure ? <Feather name="help-circle" size={15} color={colors.accent} /> : null}
         <Text style={[styles.chipText, item.useSoon && { color: colors.soonText }]}>{item.name}</Text>
       </Pressable>
       <IconButtonSmall icon="x" label={`Remove ${item.name}`} onPress={onRemove} />
@@ -713,6 +717,7 @@ const useStyles = makeStyles((colors) =>
     },
     chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
     chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
+    chipUnsure: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentBorder },
     chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
     soonCard: {
       backgroundColor: colors.soonBg,
