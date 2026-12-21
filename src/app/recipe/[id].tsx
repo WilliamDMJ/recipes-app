@@ -1,9 +1,12 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FavoriteButton } from '../../components/FavoriteButton';
 import { IconButton, Tag, styles as ui } from '../../components/ui';
+import { useFavorites } from '../../lib/favorites';
 import { useStore } from '../../lib/store';
 import { colors } from '../../theme';
 
@@ -11,7 +14,14 @@ export default function RecipeScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { suggestions } = useStore();
-  const s = suggestions.find((x) => x.recipe.id === id);
+  const { favorites, isFavorite, toggleFavorite } = useFavorites();
+  // A favorite opens even after a new scan, so look there too.
+  const fromScan = suggestions.find((x) => x.recipe.id === id);
+  const found = fromScan ?? favorites.find((x) => x.recipe.id === id);
+  // Keep showing the recipe if it is unsaved while open from Favorites.
+  const [kept, setKept] = useState(found);
+  if (found && found !== kept) setKept(found);
+  const s = found ?? kept;
 
   if (!s) {
     return (
@@ -23,6 +33,7 @@ export default function RecipeScreen() {
   }
 
   const { recipe } = s;
+  const saved = isFavorite(recipe.id);
   const missing = new Set(s.missing.map((m) => m.toLowerCase()));
 
   return (
@@ -38,6 +49,7 @@ export default function RecipeScreen() {
           />
           <View style={[styles.heroButtons, { top: insets.top + 8 }]}>
             <IconButton icon="chevron-left" label="Back to recipes" onPress={() => router.back()} />
+            <FavoriteButton saved={saved} name={recipe.name} onPress={() => toggleFavorite(s)} />
           </View>
         </View>
 
@@ -54,7 +66,7 @@ export default function RecipeScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={styles.section}>From your fridge</Text>
+            <Text style={styles.section}>{fromScan ? 'From your fridge' : 'From your fridge when you saved it'}</Text>
             <View style={styles.tags}>
               {s.fromFridge.map((name) => (
                 <Tag key={name} label={name} icon="check" />
@@ -119,7 +131,7 @@ function LinkRow({ icon, label, url }: { icon: 'play-circle' | 'external-link'; 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
-  heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row' },
+  heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
   sheet: {
     marginTop: -26,
     backgroundColor: colors.background,

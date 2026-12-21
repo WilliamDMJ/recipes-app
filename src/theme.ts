@@ -10,6 +10,8 @@ export const colors = {
   accentBorder: '#9DBFA4',
   warnBg: '#FDECEA',
   warnText: '#A8362B',
+  /** Filled heart on saved recipes. */
+  favorite: '#E0475B',
 };
 
 export const radius = { card: 24, pill: 22 };

@@ -26,7 +26,11 @@ export default function RecipesScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <View style={styles.pad}>
-        <Header title="Recipes for you" left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />} />
+        <Header
+          title="Recipes for you"
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+          right={<IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />}
+        />
       </View>
       <FlatList
         data={shown}

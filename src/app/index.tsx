@@ -189,7 +189,10 @@ function Welcome({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, styles.pad, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
-      <View style={{ alignItems: 'flex-end' }}>{settingsButton}</View>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
+        {settingsButton}
+      </View>
       <View style={styles.brand}>
         <Image source={require('../../assets/logo.png')} style={styles.brandLogo} accessibilityIgnoresInvertColors />
         <Text style={styles.brandName} accessibilityRole="header">
