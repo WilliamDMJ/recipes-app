@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
-import { foodIcon } from '../lib/foodIcon';
+import { foodIcon, tint } from '../lib/foodIcon';
 import { amounts, groupByCategory, toText, type ShoppingItem } from '../lib/shoppingList';
 import { useShoppingList } from '../lib/shoppingListStore';
 import { colors } from '../theme';
@@ -109,6 +109,7 @@ function Row({
   onRemove: () => void;
 }) {
   const amount = amounts(item);
+  const icon = foodIcon(item.name, item.category);
   const forRecipes = item.uses.map((u) => u.recipeName).join(', ');
   return (
     <View style={[styles.row, !first && styles.divider]}>
@@ -122,11 +123,11 @@ function Row({
         <View style={[styles.check, item.checked && styles.checkOn]}>
           {item.checked ? <Feather name="check" size={16} color="#FFFFFF" /> : null}
         </View>
-        <View style={[styles.food, item.checked && { opacity: 0.5 }]}>
+        <View style={[styles.food, { backgroundColor: tint(icon.color) }, item.checked && { opacity: 0.5 }]}>
           <MaterialCommunityIcons
-            name={foodIcon(item.name, item.category)}
+            name={icon.name}
             size={20}
-            color={colors.accent}
+            color={icon.color}
             accessibilityElementsHidden
             importantForAccessibility="no"
           />
