@@ -5,7 +5,7 @@ import { Pressable } from './Pressable';
 import { makeStyles, radius, useTheme } from '../theme';
 
 /** How far round icon buttons (Settings, Favorites, back...) sink while held. */
-export const ICON_PRESSED_SCALE = 0.82;
+export const ICON_PRESSED_SCALE = 0.92;
 
 export type IconName = ComponentProps<typeof Feather>['name'];
 
@@ -18,7 +18,7 @@ export function IconButton({ icon, label, onPress }: { icon: IconName; label: st
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      // Small round buttons sink much further than big ones and turn green while held,
+      // Small round buttons sink a bit further than big ones and turn green while held,
       // so the press is easy to see under a finger.
       pressedScale={ICON_PRESSED_SCALE}
       style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
