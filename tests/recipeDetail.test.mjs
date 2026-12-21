@@ -14,6 +14,13 @@ test('scales amounts to more or fewer servings', () => {
   assert.equal(scaleMeasure('4 cherry', 0.5), '2 cherry');
 });
 
+test('keeps units reading right after scaling', () => {
+  assert.equal(scaleMeasure('2 handfuls', 0.5), '1 handful');
+  assert.equal(scaleMeasure('1 clove, crushed', 2), '2 cloves, crushed');
+  assert.equal(scaleMeasure('6 leaves', 0.5), '3 leaves');
+  assert.equal(scaleMeasure('1 tin', 3), '3 tins');
+});
+
 test('leaves amounts without a number alone', () => {
   assert.equal(scaleMeasure('to taste', 2), 'to taste');
   assert.equal(scaleMeasure('a handful', 3), 'a handful');

@@ -120,7 +120,7 @@ const RECIPES: DemoRecipe[] = [
       category: 'Beef',
       cuisine: 'French',
       ingredients: [
-        { name: 'Steak', measure: '2 (about 200 g each)' },
+        { name: 'Steak', measure: '2, about 200 g each' },
         { name: 'Sweet potato fries', measure: '2 handfuls' },
         { name: 'Butter', measure: '2 tbsp' },
         { name: 'Mustard', measure: '1 tbsp' },
@@ -131,7 +131,7 @@ const RECIPES: DemoRecipe[] = [
         { name: 'Milk', measure: '3 tbsp (or cream)' },
       ],
       steps: [
-        'Take the steak out of the freezer the night before and let it thaw in the fridge. Take it out of the fridge 20 minutes before cooking.',
+        'Take the steak out of the freezer the night before and let it thaw in the fridge. Let it come up to room temperature before cooking.',
         'Heat the oven to 220°C and bake the sweet potato fries for about 20 minutes, turning once, until crisp.',
         'Pat the steaks dry and season well with salt and pepper on both sides.',
         'Heat a little oil in a heavy pan until very hot. Fry the steaks for 3 minutes each side for medium-rare, then move them to a plate to rest.',

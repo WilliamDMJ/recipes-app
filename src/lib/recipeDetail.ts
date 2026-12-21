@@ -50,10 +50,32 @@ export function scaleMeasure(measure: string, factor: number): string {
   if (factor === 1) return measure;
   const parsed = parseAmount(measure.trim());
   if (!parsed) return measure;
-  const rest = measure.trim().slice(parsed.length);
+  const scaled = (parsed.upper ?? parsed.value) * factor;
   const lower = formatAmount(parsed.value * factor);
   const amount = parsed.upper ? `${lower}-${formatAmount(parsed.upper * factor)}` : lower;
-  return amount + rest;
+  return amount + fixPlural(measure.trim().slice(parsed.length), scaled);
+}
+
+// Units that read wrong after scaling: "1 handfuls", "2 clove".
+const UNITS: [one: string, many: string][] = [
+  ['handful', 'handfuls'],
+  ['clove', 'cloves'],
+  ['slice', 'slices'],
+  ['sprig', 'sprigs'],
+  ['tin', 'tins'],
+  ['can', 'cans'],
+  ['cup', 'cups'],
+  ['pinch', 'pinches'],
+  ['leaf', 'leaves'],
+];
+
+function fixPlural(rest: string, amount: number): string {
+  const m = rest.match(/^(\s*)([a-z]+)\b/i);
+  if (!m) return rest;
+  const unit = UNITS.find(([one, many]) => m[2].toLowerCase() === one || m[2].toLowerCase() === many);
+  if (!unit) return rest;
+  const word = amount > 1 ? unit[1] : unit[0];
+  return m[1] + word + rest.slice(m[0].length);
 }
 
 /** How long a step says it takes, in minutes, e.g. "Bake for 20-25 minutes" → 25. Undefined if it doesn't say. */
