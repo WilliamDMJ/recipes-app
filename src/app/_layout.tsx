@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AccountProvider } from "../lib/account";
 import { FavoritesProvider } from "../lib/favorites";
+import { KitchenProvider } from "../lib/kitchenStore";
 import { ShoppingListProvider } from "../lib/shoppingListStore";
 import { StoreProvider } from "../lib/store";
 import { TastesProvider } from "../lib/tastesStore";
@@ -14,13 +15,15 @@ export default function RootLayout() {
       <ThemeProvider>
         <AccountProvider>
           <TastesProvider>
-            <StoreProvider>
-              <FavoritesProvider>
-                <ShoppingListProvider>
-                  <Screens />
-                </ShoppingListProvider>
-              </FavoritesProvider>
-            </StoreProvider>
+            <KitchenProvider>
+              <StoreProvider>
+                <FavoritesProvider>
+                  <ShoppingListProvider>
+                    <Screens />
+                  </ShoppingListProvider>
+                </FavoritesProvider>
+              </StoreProvider>
+            </KitchenProvider>
           </TastesProvider>
         </AccountProvider>
       </ThemeProvider>

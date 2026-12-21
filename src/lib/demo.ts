@@ -1,4 +1,5 @@
 import { Asset } from 'expo-asset';
+import { isBasicAtHome } from './kitchen';
 import type { Category, Ingredient, Photo, Suggestion } from './types';
 
 /**
@@ -379,17 +380,17 @@ const EXTRA_RECIPES: DemoRecipe[] = EXTRAS.map(
   }),
 );
 
-// Staples the "Assume basics at home" setting covers.
-const BASICS = ['garlic', 'onion', 'stock', 'rosemary', 'flour'];
-
-/** Pretends to pick recipes, then returns those that fit what is in the fridge best. */
-export async function demoFindRecipes(fridge: string[], assumeBasics: boolean): Promise<Suggestion[]> {
+/**
+ * Pretends to pick recipes, then returns those that fit what is in the fridge best.
+ * The person's basics (Settings > Basics at home) count as at home, so they're never missing.
+ */
+export async function demoFindRecipes(fridge: string[], basics: string[]): Promise<Suggestion[]> {
   await wait(2200);
   const have = new Set(fridge.map((f) => f.toLowerCase()));
   return [...RECIPES, ...EXTRA_RECIPES].map(({ needs, ...rest }) => {
     const fromFridge = needs.filter((n) => have.has(n.toLowerCase()));
     const missing = needs.filter(
-      (n) => !have.has(n.toLowerCase()) && !(assumeBasics && BASICS.includes(n.toLowerCase())),
+      (n) => !have.has(n.toLowerCase()) && !isBasicAtHome(n, basics),
     );
     return { ...rest, fromFridge, missing };
   })
