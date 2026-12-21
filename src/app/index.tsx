@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -18,19 +18,25 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, styles as ui } from '../components/ui';
+import { ShoppingListButton } from '../components/ShoppingListButton';
+import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, useUiStyles } from '../components/ui';
 import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
 import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
+import { useTastes } from '../lib/tastesStore';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
-import { colors, radius } from '../theme';
+import { soonItems } from '../lib/useItUp';
+import { makeStyles, radius, useTheme } from '../theme';
 
 type Filter = 'All' | Category;
 
 export default function FridgeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const tastes = useTastes();
   // Number of photo scans running right now.
   const [scanning, setScanning] = useState(0);
   const [finding, setFinding] = useState(false);
@@ -98,11 +104,20 @@ export default function FridgeScreen() {
     }
   }
 
-  const settingsButton = <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />;
+  const settingsButton = (
+    <View style={styles.topButtons}>
+      <ShoppingListButton hideWhenEmpty />
+      <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+    </View>
+  );
   const startOver =
     store.photos.length > 0 || store.ingredients.length > 0 ? (
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
     ) : undefined;
+
+  // First launch: ask about diet, allergies and favourite food before anything else.
+  if (!tastes.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (tastes.needsSetup) return <Redirect href="/tastes?setup=1" />;
 
   if (store.photos.length === 0 && store.ingredients.length === 0) {
     return (
@@ -134,6 +149,8 @@ export default function FridgeScreen() {
           />
         ) : null}
 
+        {store.ingredients.length > 0 ? <UseItUp /> : null}
+
         {store.ingredients.length > 0 || scanning === 0 ? <IngredientList /> : null}
       </ScrollView>
 
@@ -158,6 +175,7 @@ function toError(e: unknown) {
 }
 
 function ErrorBox({ error, onRetry }: { error: { message: string; needsKey: boolean }; onRetry?: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.error}>
       <Text style={styles.errorText}>{error.message}</Text>
@@ -186,10 +204,14 @@ function Welcome({
   onLibrary: () => void;
   settingsButton: ReactNode;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, styles.pad, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
-      <View style={{ alignItems: 'flex-end' }}>{settingsButton}</View>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
+        {settingsButton}
+      </View>
       <View style={styles.brand}>
         <Image source={require('../../assets/logo.png')} style={styles.brandLogo} accessibilityIgnoresInvertColors />
         <Text style={styles.brandName} accessibilityRole="header">
@@ -222,6 +244,7 @@ function Welcome({
 }
 
 function Scanning() {
+  const styles = useStyles();
   const { photos, scannedPhotoIds } = useStore();
   const latest = photos[photos.length - 1];
   const done = photos.filter((p) => scannedPhotoIds.includes(p.id)).length;
@@ -281,6 +304,9 @@ function Scanning() {
 }
 
 function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const { photos, ingredients, removePhoto } = useStore();
   const count = ingredients.length;
   return (
@@ -331,8 +357,49 @@ function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void })
   );
 }
 
+/** The food to eat first. Recipes that use it are shown first. */
+function UseItUp() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const { ingredients, toggleUseSoon } = useStore();
+  const soon = soonItems(ingredients);
+  if (soon.length === 0) return null;
+  return (
+    <View style={styles.soonCard}>
+      <View style={ui.row}>
+        <Feather name="clock" size={18} color={colors.soonText} />
+        <Text style={styles.soonTitle} accessibilityRole="header">
+          Use it up first
+        </Text>
+      </View>
+      <Text style={styles.soonHint}>Recipes that use these come first.</Text>
+      {soon.map((item) => (
+        <View key={item.id} style={styles.soonItem}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.soonName}>{item.name}</Text>
+            {item.useSoonNote ? <Text style={styles.soonNote}>{item.useSoonNote}</Text> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name} is fine, stop marking it use soon`}
+            onPress={() => toggleUseSoon(item.id)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.soonClear, pressed && ui.pressed]}
+          >
+            <Text style={styles.soonClearText}>It’s fine</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function IngredientList() {
-  const { ingredients, removeIngredient, addIngredient } = useStore();
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const { ingredients, removeIngredient, addIngredient, toggleUseSoon } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -353,7 +420,10 @@ function IngredientList() {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={styles.sectionLabel}>Ingredients</Text>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.sectionLabel}>Ingredients</Text>
+        <Text style={[styles.muted, { fontSize: 13 }]}>Tap an item to mark it to use soon.</Text>
+      </View>
 
       {ingredients.length > 6 ? (
         <View style={styles.search}>
@@ -396,7 +466,12 @@ function IngredientList() {
           ) : null}
           <View style={styles.chips}>
             {group.items.map((item) => (
-              <IngredientChip key={item.id} item={item} onRemove={() => removeIngredient(item.id)} />
+              <IngredientChip
+                key={item.id}
+                item={item}
+                onToggleSoon={() => toggleUseSoon(item.id)}
+                onRemove={() => removeIngredient(item.id)}
+              />
             ))}
           </View>
         </View>
@@ -425,6 +500,8 @@ function IngredientList() {
 }
 
 function IconButtonSmall({ icon, label, onPress }: { icon: 'x'; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -438,10 +515,30 @@ function IconButtonSmall({ icon, label, onPress }: { icon: 'x'; label: string; o
   );
 }
 
-function IngredientChip({ item, onRemove }: { item: Ingredient; onRemove: () => void }) {
+function IngredientChip({
+  item,
+  onToggleSoon,
+  onRemove,
+}: {
+  item: Ingredient;
+  onToggleSoon: () => void;
+  onRemove: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{item.name}</Text>
+    <View style={[styles.chip, item.useSoon && styles.chipSoon]}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={`${item.name}, use soon`}
+        accessibilityState={{ checked: !!item.useSoon }}
+        onPress={onToggleSoon}
+        style={({ pressed }) => [styles.chipMain, pressed && ui.pressed]}
+      >
+        {item.useSoon ? <Feather name="clock" size={15} color={colors.soonText} /> : null}
+        <Text style={[styles.chipText, item.useSoon && { color: colors.soonText }]}>{item.name}</Text>
+      </Pressable>
       <IconButtonSmall icon="x" label={`Remove ${item.name}`} onPress={onRemove} />
     </View>
   );
@@ -458,6 +555,9 @@ function AddItemSheet({
   onAdd: (name: string, category: Category) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   // null means "use the guess"; set when the user taps a type.
@@ -521,126 +621,159 @@ function AddItemSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  content: { paddingTop: 18, paddingBottom: 24, gap: 20 },
-  footer: { gap: 10, paddingTop: 10, backgroundColor: colors.background },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
-  sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
-  groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  brandLogo: { width: 68, height: 68, borderRadius: 19 },
-  brandName: { fontSize: 38, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
-  welcomeArt: { width: '100%', height: 260 },
-  headline: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: colors.text },
-  scanPhoto: { width: '100%', height: 260, borderRadius: 24, backgroundColor: colors.surfaceMuted },
-  scanBadge: {
-    position: 'absolute',
-    left: 12,
-    bottom: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  scanBadgeText: { fontSize: 13, fontWeight: '800', color: colors.text },
-  progressTrack: { height: 10, borderRadius: 5, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
-  progressBar: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
-  skeleton: { height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28, 43, 34, 0.4)' },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    gap: 12,
-  },
-  sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.accentBorder },
-  fieldLabel: { fontSize: 14, fontWeight: '800', color: colors.textMuted },
-  thumb: { width: 78, height: 96, borderRadius: 16, backgroundColor: colors.surfaceMuted },
-  thumbRemove: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addThumb: {
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  addThumbText: { fontSize: 12, fontWeight: '700', color: colors.accent },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 48,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-  },
-  searchInput: { flex: 1, fontSize: 16, color: colors.text },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    paddingLeft: 16,
-    paddingRight: 6,
-  },
-  chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
-  chipX: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.accentBorder,
-    paddingHorizontal: 16,
-  },
-  addChipText: { fontSize: 15, fontWeight: '700', color: colors.accent },
-  addInput: {
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-  error: { backgroundColor: colors.warnBg, borderRadius: 16, padding: 14, gap: 6 },
-  errorText: { color: colors.warnText, fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 4 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    topButtons: { flexDirection: 'row', gap: 8 },
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    content: { paddingTop: 18, paddingBottom: 24, gap: 20 },
+    footer: { gap: 10, paddingTop: 10, backgroundColor: colors.background },
+    title: { fontSize: 22, fontWeight: '800', color: colors.text },
+    muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
+    sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
+    groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
+    brand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      marginTop: 4,
+      marginBottom: 12,
+    },
+    brandLogo: { width: 68, height: 68, borderRadius: 19 },
+    brandName: { fontSize: 38, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
+    welcomeArt: { width: '100%', height: 260 },
+    headline: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: colors.text },
+    scanPhoto: { width: '100%', height: 260, borderRadius: 24, backgroundColor: colors.surfaceMuted },
+    scanBadge: {
+      position: 'absolute',
+      left: 12,
+      bottom: 12,
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    scanBadgeText: { fontSize: 13, fontWeight: '800', color: colors.text },
+    progressTrack: { height: 10, borderRadius: 5, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
+    progressBar: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
+    skeleton: { height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+    sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      gap: 12,
+    },
+    sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.accentBorder },
+    fieldLabel: { fontSize: 14, fontWeight: '800', color: colors.textMuted },
+    thumb: { width: 78, height: 96, borderRadius: 16, backgroundColor: colors.surfaceMuted },
+    thumbRemove: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addThumb: {
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: colors.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    addThumbText: { fontSize: 12, fontWeight: '700', color: colors.accent },
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 48,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+    },
+    searchInput: { flex: 1, fontSize: 16, color: colors.text },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      height: 44,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      paddingRight: 6,
+    },
+    chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
+    chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
+    chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
+    soonCard: {
+      backgroundColor: colors.soonBg,
+      borderRadius: radius.card,
+      borderWidth: 1.5,
+      borderColor: colors.soonBorder,
+      padding: 16,
+      gap: 10,
+    },
+    soonTitle: { fontSize: 17, fontWeight: '800', color: colors.soonText },
+    soonHint: { fontSize: 14, color: colors.soonText, marginTop: -4 },
+    soonItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      paddingVertical: 10,
+      paddingLeft: 14,
+      paddingRight: 8,
+    },
+    soonName: { fontSize: 15, fontWeight: '800', color: colors.text },
+    soonNote: { fontSize: 13, color: colors.textMuted, marginTop: 1 },
+    soonClear: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
+    },
+    soonClearText: { fontSize: 13, fontWeight: '800', color: colors.accent },
+    chipX: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addChip: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 44,
+      borderRadius: radius.pill,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 16,
+    },
+    addChipText: { fontSize: 15, fontWeight: '700', color: colors.accent },
+    addInput: {
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: colors.background,
+      paddingHorizontal: 14,
+      fontSize: 16,
+      color: colors.text,
+    },
+    error: { backgroundColor: colors.warnBg, borderRadius: 16, padding: 14, gap: 6 },
+    errorText: { color: colors.warnText, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+    link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 4 },
+  }),
+);

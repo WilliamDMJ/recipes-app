@@ -40,8 +40,10 @@ const IDENTIFY_SCHEMA = {
           name: { type: 'string' },
           searchTerm: { type: 'string' },
           category: { type: 'string', enum: [...CATEGORIES] },
+          useSoon: { type: 'boolean' },
+          useSoonNote: { type: 'string' },
         },
-        required: ['name', 'searchTerm', 'category'],
+        required: ['name', 'searchTerm', 'category', 'useSoon', 'useSoonNote'],
         additionalProperties: false,
       },
     },
@@ -66,10 +68,14 @@ export async function identifyFood(apiKey: string, photos: Photo[]): Promise<Omi
 - For each item give "name": a short everyday name the person would recognize, in English, e.g. "Cheddar", "Cherry tomatoes", "Greek yogurt".
 - And "searchTerm": the generic ingredient name as a recipe ingredient list would write it, in Title Case, e.g. "Cheddar Cheese", "Tomatoes", "Greek Yogurt", "Chicken Breast", "Eggs". Use brand-free, generic names.
 - And "category": the one group it belongs in. Fresh fruit, vegetables and herbs are Produce; milk, cheese, yogurt, butter and eggs are "Dairy & eggs"; anything in a freezer is Frozen; jars, condiments, sauces, spreads, oils and tins are "Pantry & sauces".
+- And "useSoon": true only if the item looks like it should be eaten in the next day or two: wilting or yellowing leaves, soft, wrinkled, bruised or browning fruit and vegetables, very ripe bananas or avocados, fresh meat or fish out of the freezer, an opened pack or pot, or leftovers in a container. Otherwise false. Be cautious: when you can't tell, use false. Never judge safety; this is only a hint to cook it first.
+- And "useSoonNote": when useSoon is true, a few plain words on what you saw, e.g. "Leaves look wilted", "Opened pot". Otherwise an empty string.
 - Order the list with the items most useful for cooking a meal first (proteins, vegetables, dairy), condiments and drinks last.`,
   });
   const result = await askForJson<{ items: Omit<Ingredient, 'id'>[] }>(apiKey, content, IDENTIFY_SCHEMA);
-  return result.items;
+  return result.items.map(({ useSoonNote, ...item }) =>
+    item.useSoon ? { ...item, useSoonNote: useSoonNote || undefined } : { ...item, useSoon: false },
+  );
 }
 
 const RANK_SCHEMA = {
@@ -104,15 +110,28 @@ export async function rankRecipes(
   fridge: string[],
   assumePantryStaples: boolean,
   candidates: Recipe[],
+  useSoon: string[] = [],
+  favouriteCuisines: string[] = [],
 ): Promise<Suggestion[]> {
   const list = candidates
-    .map((r) => `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`)
+    .map(
+      (r) =>
+        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`,
+    )
     .join('\n');
   const staples = assumePantryStaples
     ? 'Assume they also have basic pantry staples: salt, pepper, cooking oil, water, sugar, flour and common dried herbs and spices. Never list those as missing.'
     : 'Assume they have only salt, pepper and water besides what is listed.';
+  const soon = useSoon.length
+    ? `\nThese need using up in the next day or two, so strongly prefer recipes that use them: ${useSoon.join(', ')}. When a pick uses one, say so in "why".\n`
+    : '';
+  const favourites = favouriteCuisines.length
+    ? `Their favourite cuisines are ${favouriteCuisines.join(', ')}: when two recipes fit about equally well, prefer those.`
+    : '';
   const text = `Someone has these ingredients at home: ${fridge.join(', ')}.
 ${staples}
+${soon}
+${favourites}
 
 Here are recipes from a recipe collection:
 ${list}

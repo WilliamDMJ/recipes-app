@@ -1,11 +1,13 @@
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radius } from '../theme';
+import { makeStyles, radius, useTheme } from '../theme';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
 
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,6 +22,7 @@ export function IconButton({ icon, label, onPress }: { icon: IconName; label: st
 }
 
 export function Header({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
+  const styles = useUiStyles();
   return (
     <View style={styles.header}>
       <View style={styles.headerSide}>{left}</View>
@@ -46,6 +49,8 @@ export function PrimaryButton({
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -56,10 +61,10 @@ export function PrimaryButton({
       style={({ pressed }) => [styles.primary, inactive && styles.primaryDisabled, pressed && styles.pressed, style]}
     >
       {loading ? (
-        <ActivityIndicator color="#FFFFFF" />
+        <ActivityIndicator color={colors.onAccent} />
       ) : (
         <View style={styles.row}>
-          {icon ? <Feather name={icon} size={20} color="#FFFFFF" /> : null}
+          {icon ? <Feather name={icon} size={20} color={colors.onAccent} /> : null}
           <Text style={styles.primaryText}>{title}</Text>
         </View>
       )}
@@ -68,6 +73,8 @@ export function PrimaryButton({
 }
 
 export function SecondaryButton({ title, onPress, icon }: { title: string; onPress: () => void; icon?: IconName }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -82,6 +89,7 @@ export function SecondaryButton({ title, onPress, icon }: { title: string; onPre
 
 /** Rounded pill; `selected` fills it green. */
 export function Pill({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+  const styles = useUiStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -95,6 +103,8 @@ export function Pill({ label, selected, onPress }: { label: string; selected?: b
 }
 
 export function Tag({ label, tone = 'good', icon }: { label: string; tone?: 'good' | 'warn'; icon?: IconName }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const warn = tone === 'warn';
   return (
     <View style={[styles.tag, warn && { backgroundColor: colors.warnBg }]}>
@@ -104,61 +114,64 @@ export function Tag({ label, tone = 'good', icon }: { label: string; tone?: 'goo
   );
 }
 
-export const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pressed: { opacity: 0.7 },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  headerSide: { width: 44 },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  primary: {
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  primaryDisabled: { opacity: 0.5 },
-  primaryText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  secondary: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-  },
-  secondaryText: { color: colors.accent, fontSize: 16, fontWeight: '800' },
-  pill: {
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillSelected: { backgroundColor: colors.accent },
-  pillText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  pillTextSelected: { color: '#FFFFFF' },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  tagText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card },
-});
+export const useUiStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    pressed: { opacity: 0.7 },
+    iconButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+    // Both sides share the spare width, so the title stays centred even with two buttons on one side.
+    headerSide: { flex: 1, minWidth: 44 },
+    headerTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+    primary: {
+      height: 58,
+      borderRadius: 29,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 24,
+    },
+    primaryDisabled: { opacity: 0.5 },
+    primaryText: { color: colors.onAccent, fontSize: 18, fontWeight: '800' },
+    secondary: {
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: colors.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingHorizontal: 20,
+    },
+    secondaryText: { color: colors.accent, fontSize: 16, fontWeight: '800' },
+    pill: {
+      height: 40,
+      paddingHorizontal: 16,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pillSelected: { backgroundColor: colors.accent },
+    pillText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    pillTextSelected: { color: colors.onAccent },
+    tag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+    },
+    tagText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    card: { backgroundColor: colors.surface, borderRadius: radius.card },
+  }),
+);

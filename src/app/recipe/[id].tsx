@@ -1,17 +1,35 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, PrimaryButton, Tag, styles as ui } from '../../components/ui';
+import { AddToListButton } from '../../components/AddToListButton';
+import { FavoriteButton } from '../../components/FavoriteButton';
+import { ShoppingListButton } from '../../components/ShoppingListButton';
+import { IconButton, PrimaryButton, Tag, useUiStyles } from '../../components/ui';
+import { notYetOnList } from '../../lib/shoppingList';
+import { useShoppingList } from '../../lib/shoppingListStore';
+import { useFavorites } from '../../lib/favorites';
 import { useStore } from '../../lib/store';
-import { colors } from '../../theme';
+import { makeStyles, useTheme } from '../../theme';
 
 export default function RecipeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { suggestions } = useStore();
-  const s = suggestions.find((x) => x.recipe.id === id);
+  const shoppingList = useShoppingList();
+  const { favorites, isFavorite, toggleFavorite } = useFavorites();
+  // A favorite opens even after a new scan, so look there too.
+  const fromScan = suggestions.find((x) => x.recipe.id === id);
+  const found = fromScan ?? favorites.find((x) => x.recipe.id === id);
+  // Keep showing the recipe if it is unsaved while open from Favorites.
+  const [kept, setKept] = useState(found);
+  if (found && found !== kept) setKept(found);
+  const s = found ?? kept;
 
   if (!s) {
     return (
@@ -23,6 +41,7 @@ export default function RecipeScreen() {
   }
 
   const { recipe } = s;
+  const saved = isFavorite(recipe.id);
   const missing = new Set(s.missing.map((m) => m.toLowerCase()));
 
   return (
@@ -38,6 +57,11 @@ export default function RecipeScreen() {
           />
           <View style={[styles.heroButtons, { top: insets.top + 8 }]}>
             <IconButton icon="chevron-left" label="Back to recipes" onPress={() => router.back()} />
+            <View style={{ flex: 1 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <FavoriteButton saved={saved} name={recipe.name} onPress={() => toggleFavorite(s)} />
+              <ShoppingListButton />
+            </View>
           </View>
         </View>
 
@@ -60,7 +84,7 @@ export default function RecipeScreen() {
           />
 
           <View style={{ gap: 8 }}>
-            <Text style={styles.section}>From your fridge</Text>
+            <Text style={styles.section}>{fromScan ? 'From your fridge' : 'From your fridge when you saved it'}</Text>
             <View style={styles.tags}>
               {s.fromFridge.map((name) => (
                 <Tag key={name} label={name} icon="check" />
@@ -69,6 +93,13 @@ export default function RecipeScreen() {
                 <Tag key={name} label={`Missing: ${name}`} tone="warn" />
               ))}
             </View>
+            {s.missing.length > 0 ? (
+              <AddToListButton
+                toAdd={notYetOnList(shoppingList.items, s)}
+                onAdd={() => shoppingList.addRecipe(s)}
+                onOpenList={() => router.push('/shopping-list')}
+              />
+            ) : null}
           </View>
 
           <View style={{ gap: 8 }}>
@@ -102,7 +133,9 @@ export default function RecipeScreen() {
               {recipe.youtubeUrl ? (
                 <LinkRow icon="play-circle" label="Watch a video of this recipe" url={recipe.youtubeUrl} />
               ) : null}
-              {recipe.sourceUrl ? <LinkRow icon="external-link" label="Open the original recipe" url={recipe.sourceUrl} /> : null}
+              {recipe.sourceUrl ? (
+                <LinkRow icon="external-link" label="Open the original recipe" url={recipe.sourceUrl} />
+              ) : null}
             </View>
           ) : null}
 
@@ -114,6 +147,8 @@ export default function RecipeScreen() {
 }
 
 function LinkRow({ icon, label, url }: { icon: 'play-circle' | 'external-link'; label: string; url: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="link" onPress={() => Linking.openURL(url)} style={styles.linkRow}>
       <Feather name={icon} size={18} color={colors.accent} />
@@ -122,38 +157,40 @@ function LinkRow({ icon, label, url }: { icon: 'play-circle' | 'external-link'; 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
-  heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row' },
-  sheet: {
-    marginTop: -26,
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    gap: 20,
-  },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 14, color: colors.textMuted },
-  section: { fontSize: 15, fontWeight: '800', color: colors.text },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  body: { fontSize: 15, lineHeight: 22, color: '#2B3A30' },
-  ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
-  step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  stepNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepNumberText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '800' },
-  credit: { fontSize: 12, color: colors.textMuted },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
+    heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
+    sheet: {
+      marginTop: -26,
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      paddingHorizontal: 20,
+      paddingTop: 22,
+      gap: 20,
+    },
+    title: { fontSize: 24, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 14, color: colors.textMuted },
+    section: { fontSize: 15, fontWeight: '800', color: colors.text },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    body: { fontSize: 15, lineHeight: 22, color: colors.body },
+    ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
+    step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+    stepNumber: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+    stepNumberText: { color: colors.onAccent, fontSize: 13, fontWeight: '800' },
+    linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+    link: { color: colors.accent, fontSize: 15, fontWeight: '800' },
+    credit: { fontSize: 12, color: colors.textMuted },
+  }),
+);

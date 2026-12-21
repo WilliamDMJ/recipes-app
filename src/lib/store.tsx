@@ -3,7 +3,10 @@ import { getApiKey } from './apiKey';
 import { identifyFood, rankRecipes } from './claude';
 import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
 import { findCandidateRecipes } from './mealdb';
+import { fitsTastes, hasAnyTastes } from './tastes';
+import { useTastes } from './tastesStore';
 import type { Category, Ingredient, Photo, Suggestion } from './types';
+import { putUseItUpFirst, soonItems } from './useItUp';
 
 export class MissingKeyError extends Error {
   constructor() {
@@ -26,6 +29,8 @@ type Store = State & {
   scanPhotos: (photos: Photo[]) => Promise<void>;
   addIngredient: (name: string, category: Category) => void;
   removeIngredient: (id: string) => void;
+  /** Marks an item to use soon, or clears the mark. */
+  toggleUseSoon: (id: string) => void;
   setAssumeStaples: (value: boolean) => void;
   findRecipes: () => Promise<void>;
   startOver: () => void;
@@ -47,6 +52,7 @@ async function requireKey(): Promise<string> {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
+  const { tastes } = useTastes();
 
   const addPhotos = useCallback((photos: Photo[]) => {
     setState((s) => ({ ...s, photos: [...s.photos, ...photos] }));
@@ -62,7 +68,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => {
       const merged = [...s.ingredients];
       for (const item of found) {
-        if (!merged.some((m) => sameName(m.name, item.name))) merged.push({ id: newId(), ...item });
+        const existing = merged.findIndex((m) => sameName(m.name, item.name));
+        if (existing === -1) merged.push({ id: newId(), ...item });
+        // Seen again in another photo looking past its best: mark it, but never clear a mark.
+        else if (item.useSoon && !merged[existing].useSoon)
+          merged[existing] = { ...merged[existing], useSoon: true, useSoonNote: item.useSoonNote };
       }
       return { ...s, ingredients: merged, scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)] };
     });
@@ -82,6 +92,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }));
   }, []);
 
+  const toggleUseSoon = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      ingredients: s.ingredients.map((i) =>
+        i.id === id ? { ...i, useSoon: !i.useSoon, useSoonNote: i.useSoon ? undefined : i.useSoonNote } : i,
+      ),
+    }));
+  }, []);
+
   const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
 
   const findRecipes = useCallback(async () => {
@@ -90,23 +109,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         state.ingredients.map((i) => i.name),
         state.assumeStaples,
       );
-      setState((s) => ({ ...s, suggestions: demo }));
+      setState((s) => ({ ...s, suggestions: putUseItUpFirst(demo, state.ingredients) }));
       return;
     }
     const key = await requireKey();
     // The most useful ingredients come first (see identifyFood), so search with the top ones.
-    const terms = state.ingredients.slice(0, 12).map((i) => i.searchTerm);
-    const candidates = await findCandidateRecipes(terms);
-    if (candidates.length === 0) throw new Error('No recipes found for these ingredients. Try adding a few more.');
+    // Use-soon items go first so the search finds recipes for them.
+    const soon = soonItems(state.ingredients);
+    const terms = [...soon, ...state.ingredients.filter((i) => !i.useSoon)].slice(0, 12).map((i) => i.searchTerm);
+    // Look at more recipes when some will be dropped for the person's diet, allergies or dislikes.
+    const found = await findCandidateRecipes(terms, hasAnyTastes(tastes) ? 25 : 15);
+    if (found.length === 0) throw new Error('No recipes found for these ingredients. Try adding a few more.');
+    const candidates = found.filter((r) => fitsTastes(r, tastes));
+    if (candidates.length === 0)
+      throw new Error(
+        'None of the recipes found fit your tastes. Try adding more ingredients, or change your tastes in Settings.',
+      );
     const suggestions = await rankRecipes(
       key,
       state.ingredients.map((i) => i.name),
       state.assumeStaples,
       candidates,
+      soon.map((i) => i.name),
+      tastes.cuisines,
     );
     if (suggestions.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
-    setState((s) => ({ ...s, suggestions }));
-  }, [state.ingredients, state.assumeStaples]);
+    setState((s) => ({ ...s, suggestions: putUseItUpFirst(suggestions, state.ingredients) }));
+  }, [state.ingredients, state.assumeStaples, tastes]);
 
   // Keep the user's cooking preference when starting a new scan.
   const startOver = useCallback(() => setState((s) => ({ ...initial, assumeStaples: s.assumeStaples })), []);
@@ -119,6 +148,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scanPhotos,
       addIngredient,
       removeIngredient,
+      toggleUseSoon,
       setAssumeStaples,
       findRecipes,
       startOver,
@@ -130,6 +160,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scanPhotos,
       addIngredient,
       removeIngredient,
+      toggleUseSoon,
       setAssumeStaples,
       findRecipes,
       startOver,

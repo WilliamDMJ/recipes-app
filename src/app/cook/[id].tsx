@@ -14,15 +14,18 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, PrimaryButton, SecondaryButton, styles as ui } from '../../components/ui';
+import { IconButton, PrimaryButton, SecondaryButton, useUiStyles } from '../../components/ui';
 import { findStepTimers, formatClock } from '../../lib/stepTimers';
 import { useStore } from '../../lib/store';
 import { useCookTimers, type CookTimer } from '../../lib/useCookTimers';
-import { colors, radius } from '../../theme';
+import { makeStyles, radius, useTheme } from '../../theme';
 
 type Phase = 'ingredients' | 'steps' | 'done';
 
 export default function CookScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   // The screen stays on while cooking mode is open, so you don't need to touch it with messy hands.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
 
@@ -77,9 +80,7 @@ export default function CookScreen() {
       return next;
     });
 
-  const close = (
-    <IconButton icon="x" label="Leave cooking mode" onPress={() => router.back()} />
-  );
+  const close = <IconButton icon="x" label="Leave cooking mode" onPress={() => router.back()} />;
 
   if (phase === 'ingredients') {
     const allReady = checked.size === recipe.ingredients.length;
@@ -115,7 +116,7 @@ export default function CookScreen() {
                   style={({ pressed }) => [styles.checkRow, i > 0 && styles.divider, pressed && ui.pressed]}
                 >
                   <View style={[styles.checkbox, on && styles.checkboxOn]}>
-                    {on ? <Feather name="check" size={22} color="#FFFFFF" /> : null}
+                    {on ? <Feather name="check" size={22} color={colors.onAccent} /> : null}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.checkName, on && styles.checkNameDone]}>{ing.name}</Text>
@@ -141,9 +142,11 @@ export default function CookScreen() {
 
   if (phase === 'done') {
     return (
-      <View style={[styles.screen, styles.doneScreen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+      <View
+        style={[styles.screen, styles.doneScreen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+      >
         <View style={styles.doneIcon}>
-          <Feather name="check" size={56} color="#FFFFFF" />
+          <Feather name="check" size={56} color={colors.onAccent} />
         </View>
         <Text style={styles.doneTitle} accessibilityRole="header">
           Enjoy your {recipe.name.toLowerCase()}!
@@ -175,7 +178,13 @@ export default function CookScreen() {
       {others.length > 0 ? (
         <View style={styles.timerStrip}>
           {others.map((t) => (
-            <RunningTimer key={t.id} timer={t} left={timers.secondsLeft(t)} onGo={() => goTo(t.step)} onStop={() => timers.stop(t.id)} />
+            <RunningTimer
+              key={t.id}
+              timer={t}
+              left={timers.secondsLeft(t)}
+              onGo={() => goTo(t.step)}
+              onStop={() => timers.stop(t.id)}
+            />
           ))}
         </View>
       ) : null}
@@ -255,6 +264,9 @@ function StepTimerCard({
   onResume: () => void;
   onStop: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   if (!timer) {
     return (
       <Pressable
@@ -281,10 +293,10 @@ function StepTimerCard({
         onPress={onStop}
         style={({ pressed }) => [styles.timerCard, styles.timerRinging, pressed && ui.pressed]}
       >
-        <Feather name="bell" size={30} color="#FFFFFF" />
+        <Feather name="bell" size={30} color={colors.onAccent} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.timerClock, { color: '#FFFFFF' }]}>{"Time's up!"}</Text>
-          <Text style={{ color: '#FFFFFF', fontSize: 15 }}>Tap to stop the alarm</Text>
+          <Text style={[styles.timerClock, { color: colors.onAccent }]}>{"Time's up!"}</Text>
+          <Text style={{ color: colors.onAccent, fontSize: 15 }}>Tap to stop the alarm</Text>
         </View>
       </Pressable>
     );
@@ -293,12 +305,14 @@ function StepTimerCard({
   const paused = !timer.endsAt;
   return (
     <View style={[styles.timerCard, styles.timerActive]}>
-      <Feather name="clock" size={30} color="#FFFFFF" />
+      <Feather name="clock" size={30} color={colors.onAccent} />
       <View style={{ flex: 1 }}>
-        <Text style={[styles.timerClock, { color: '#FFFFFF' }]} accessibilityLiveRegion="polite">
+        <Text style={[styles.timerClock, { color: colors.onAccent }]} accessibilityLiveRegion="polite">
           {formatClock(left)}
         </Text>
-        <Text style={{ color: '#E3F1E7', fontSize: 15 }}>{paused ? 'Paused' : `${label} timer`}</Text>
+        <Text style={{ color: colors.onAccent, opacity: 0.85, fontSize: 15 }}>
+          {paused ? 'Paused' : `${label} timer`}
+        </Text>
       </View>
       <Pressable
         accessibilityRole="button"
@@ -323,17 +337,32 @@ function StepTimerCard({
 }
 
 /** Small chip for a timer from another step, so you can see the oven timer while frying. */
-function RunningTimer({ timer, left, onGo, onStop }: { timer: CookTimer; left: number; onGo: () => void; onStop: () => void }) {
+function RunningTimer({
+  timer,
+  left,
+  onGo,
+  onStop,
+}: {
+  timer: CookTimer;
+  left: number;
+  onGo: () => void;
+  onStop: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        timer.ringing ? `Step ${timer.step + 1} timer is done. Tap to stop it.` : `Step ${timer.step + 1} timer, go to step`
+        timer.ringing
+          ? `Step ${timer.step + 1} timer is done. Tap to stop it.`
+          : `Step ${timer.step + 1} timer, go to step`
       }
       onPress={timer.ringing ? onStop : onGo}
       style={({ pressed }) => [styles.chip, timer.ringing && styles.chipRinging, pressed && ui.pressed]}
     >
-      <Feather name={timer.ringing ? 'bell' : 'clock'} size={16} color="#FFFFFF" />
+      <Feather name={timer.ringing ? 'bell' : 'clock'} size={16} color={colors.onAccent} />
       <Text style={styles.chipText}>
         Step {timer.step + 1} · {timer.ringing ? "Time's up · Stop" : formatClock(left)}
       </Text>
@@ -341,85 +370,106 @@ function RunningTimer({ timer, left, onGo, onStop }: { timer: CookTimer; left: n
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, gap: 12 },
-  topTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.text },
-  heading: { fontSize: 26, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 15, color: colors.textMuted },
-  body: { fontSize: 15, lineHeight: 22, color: '#2B3A30' },
-  divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 8, paddingVertical: 10 },
-  checkbox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  checkName: { fontSize: 18, fontWeight: '700', color: colors.text },
-  checkNameDone: { color: colors.textMuted, textDecorationLine: 'line-through' },
-  checkMeasure: { fontSize: 16, color: colors.textMuted, maxWidth: '40%', textAlign: 'right' },
-  missing: { fontSize: 13, fontWeight: '700', color: colors.warnText, marginTop: 2 },
-  footer: { paddingHorizontal: 20, paddingTop: 12 },
-  bigButton: { height: 72, borderRadius: 36 },
-  navRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  navBack: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, marginHorizontal: 20, marginTop: 12 },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
-  timerStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingTop: 12 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.accentDark,
-    borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    minHeight: 40,
-  },
-  chipRinging: { backgroundColor: colors.warnText },
-  chipText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  stepPage: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 20 },
-  stepText: { fontSize: 28, lineHeight: 40, fontWeight: '600', color: colors.text },
-  timerCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    padding: 18,
-    minHeight: 84,
-  },
-  timerActive: { backgroundColor: colors.accent },
-  timerRinging: { backgroundColor: colors.warnText },
-  timerClock: { fontSize: 32, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
-  timerAction: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  doneScreen: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
-  doneIcon: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  doneTitle: { fontSize: 28, fontWeight: '800', color: colors.text, textAlign: 'center' },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      gap: 12,
+    },
+    topTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.text },
+    heading: { fontSize: 26, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 15, color: colors.textMuted },
+    body: { fontSize: 15, lineHeight: 22, color: colors.body },
+    divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
+    checkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      minHeight: 64,
+      paddingHorizontal: 8,
+      paddingVertical: 10,
+    },
+    checkbox: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: colors.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    checkName: { fontSize: 18, fontWeight: '700', color: colors.text },
+    checkNameDone: { color: colors.textMuted, textDecorationLine: 'line-through' },
+    checkMeasure: { fontSize: 16, color: colors.textMuted, maxWidth: '40%', textAlign: 'right' },
+    missing: { fontSize: 13, fontWeight: '700', color: colors.warnText, marginTop: 2 },
+    footer: { paddingHorizontal: 20, paddingTop: 12 },
+    bigButton: { height: 72, borderRadius: 36 },
+    navRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+    navBack: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    progressTrack: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.surfaceMuted,
+      marginHorizontal: 20,
+      marginTop: 12,
+    },
+    progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+    timerStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingTop: 12 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.accentDeep,
+      borderRadius: radius.pill,
+      paddingHorizontal: 14,
+      minHeight: 40,
+    },
+    chipRinging: { backgroundColor: colors.alarm },
+    chipText: { color: colors.onAccent, fontSize: 15, fontWeight: '800' },
+    stepPage: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 20 },
+    stepText: { fontSize: 28, lineHeight: 40, fontWeight: '600', color: colors.text },
+    timerCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      backgroundColor: colors.surface,
+      borderRadius: radius.card,
+      padding: 18,
+      minHeight: 84,
+    },
+    timerActive: { backgroundColor: colors.accent },
+    timerRinging: { backgroundColor: colors.alarm },
+    timerClock: { fontSize: 32, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+    timerAction: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: colors.onAccent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    doneScreen: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
+    doneIcon: {
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 8,
+    },
+    doneTitle: { fontSize: 28, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  }),
+);
