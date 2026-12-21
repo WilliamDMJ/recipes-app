@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FoodIconName } from '../lib/foodIcon';
 import { goBack } from '../lib/nav';
+import { useKitchen } from '../lib/kitchenStore';
 import { afterSetupStep, stepLabel } from '../lib/setup';
 import { makeStyles, useTheme } from '../theme';
 import { Pressable } from './Pressable';
@@ -38,14 +39,18 @@ export function ChoiceScreen({ step, title, question, help, options, selected, o
   const firstLaunch = setup === '1';
   const [draft, setDraft] = useState<string[]>(selected);
   const allOn = draft.length === options.length;
+  const { finishSetup } = useKitchen();
 
   function toggle(label: string) {
     setDraft((d) => (d.includes(label) ? d.filter((x) => x !== label) : [...d, label]));
   }
 
   function leave() {
-    if (firstLaunch) router.replace(afterSetupStep(step));
-    else goBack();
+    if (!firstLaunch) return goBack();
+    const next = afterSetupStep(step);
+    // The last question answered: from now on the app opens straight to the fridge.
+    if (next === '/') finishSetup();
+    router.replace(next);
   }
 
   return (

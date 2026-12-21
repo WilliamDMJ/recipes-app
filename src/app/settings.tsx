@@ -98,15 +98,15 @@ export default function SettingsScreen() {
         <LinkCard title="Your tastes" summary={describeTastes(tastes)} onPress={() => router.push('/tastes')} />
 
         <LinkCard
-          title="Basics at home"
-          summary={describeList(kitchen.basics, 'None ticked: recipes list salt, oil and the rest as missing')}
-          onPress={() => router.push('/basics')}
-        />
-
-        <LinkCard
           title="Appliances"
           summary={describeList(kitchen.appliances, 'None ticked')}
           onPress={() => router.push('/appliances')}
+        />
+
+        <LinkCard
+          title="Basics at home"
+          summary={describeList(kitchen.basics, 'None ticked: recipes list salt, oil and the rest as missing')}
+          onPress={() => router.push('/basics')}
         />
 
         <View style={[ui.card, styles.card]}>

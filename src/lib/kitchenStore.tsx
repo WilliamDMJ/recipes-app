@@ -38,8 +38,9 @@ type KitchenStore = {
   /** True until the person has answered (or skipped) the basics and appliances questions. */
   needsSetup: boolean;
   setBasics: (basics: string[]) => void;
-  /** Saves the appliances. This is the last setup question, so it also marks setup as done. */
   setAppliances: (appliances: Appliance[]) => void;
+  /** Marks the appliances and basics questions as answered. */
+  finishSetup: () => void;
   /** Asks the setup questions again, e.g. after signing up as someone new. */
   restartSetup: () => void;
 };
@@ -60,9 +61,9 @@ export function KitchenProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const update = useCallback((change: (s: Saved) => Saved) => {
-    setState((s) => {
+    setState(({ loaded: _loaded, ...s }) => {
       const next = change(s);
-      save(next).catch(() => {});
+      save({ kitchen: next.kitchen, setupDone: next.setupDone }).catch(() => {});
       return { ...next, loaded: true };
     });
   }, []);
@@ -72,9 +73,10 @@ export function KitchenProvider({ children }: { children: ReactNode }) {
     [update],
   );
   const setAppliances = useCallback(
-    (appliances: Appliance[]) => update((s) => ({ kitchen: { ...s.kitchen, appliances }, setupDone: true })),
+    (appliances: Appliance[]) => update((s) => ({ ...s, kitchen: { ...s.kitchen, appliances } })),
     [update],
   );
+  const finishSetup = useCallback(() => update((s) => ({ ...s, setupDone: true })), [update]);
   const restartSetup = useCallback(() => update((s) => ({ ...s, setupDone: false })), [update]);
 
   const value = useMemo<KitchenStore>(
@@ -84,9 +86,10 @@ export function KitchenProvider({ children }: { children: ReactNode }) {
       needsSetup: state.loaded && !state.setupDone,
       setBasics,
       setAppliances,
+      finishSetup,
       restartSetup,
     }),
-    [state, setBasics, setAppliances, restartSetup],
+    [state, setBasics, setAppliances, finishSetup, restartSetup],
   );
 
   return <KitchenContext.Provider value={value}>{children}</KitchenContext.Provider>;
