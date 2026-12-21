@@ -4,6 +4,9 @@ import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewSty
 import { Pressable } from './Pressable';
 import { makeStyles, radius, useTheme } from '../theme';
 
+/** How far round icon buttons (Settings, Favorites, back...) sink while held. */
+export const ICON_PRESSED_SCALE = 0.82;
+
 export type IconName = ComponentProps<typeof Feather>['name'];
 
 export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -15,9 +18,12 @@ export function IconButton({ icon, label, onPress }: { icon: IconName; label: st
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+      // Small round buttons sink much further than big ones and turn green while held,
+      // so the press is easy to see under a finger.
+      pressedScale={ICON_PRESSED_SCALE}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
     >
-      <Feather name={icon} size={20} color={colors.text} />
+      {({ pressed }) => <Feather name={icon} size={20} color={pressed ? colors.onAccent : colors.text} />}
     </Pressable>
   );
 }
@@ -127,6 +133,7 @@ export const useUiStyles = makeStyles((colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    iconButtonPressed: { backgroundColor: colors.accent },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     // Both sides share the spare width, so the title stays centred even with two buttons on one side.
     headerSide: { flex: 1, minWidth: 44 },
