@@ -7,9 +7,11 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToListButton } from '../../components/AddToListButton';
+import { NoteCard, RecipeStats, ServingsStepper, StepTime } from '../../components/RecipeDetails';
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
 import { IconButton, PrimaryButton, Tag, useUiStyles } from '../../components/ui';
+import { scaleMeasure, stepMinutes } from '../../lib/recipeDetail';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useFavorites } from '../../lib/favorites';
@@ -32,6 +34,8 @@ export default function RecipeScreen() {
   const [kept, setKept] = useState(found);
   if (found && found !== kept) setKept(found);
   const s = found ?? kept;
+  // Servings picked with the stepper; until then, what the recipe is written for.
+  const [servingsPicked, setServings] = useState<number>();
 
   if (!s) {
     return (
@@ -45,6 +49,10 @@ export default function RecipeScreen() {
   const { recipe } = s;
   const saved = isFavorite(recipe.id);
   const missing = new Set(s.missing.map((m) => m.toLowerCase()));
+  const baseServings = s.servings ?? 2;
+  const servings = servingsPicked ?? baseServings;
+  const factor = servings / baseServings;
+  const haveCount = recipe.ingredients.filter((i) => !missing.has(i.name.toLowerCase())).length;
 
   return (
     <View style={styles.screen}>
@@ -77,6 +85,14 @@ export default function RecipeScreen() {
               {recipe.category ? ` · ${recipe.category}` : ''}
               {recipe.cuisine && recipe.cuisine !== 'Unknown' ? ` · ${recipe.cuisine}` : ''}
             </Text>
+            <View style={{ height: 8 }} />
+            <RecipeStats s={s} servings={servings} />
+            {s.why ? (
+              <>
+                <View style={{ height: 6 }} />
+                <NoteCard icon="thumbs-up" title="Why it fits" text={s.why} />
+              </>
+            ) : null}
           </View>
 
           <PrimaryButton
@@ -105,30 +121,67 @@ export default function RecipeScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={styles.section}>Ingredients</Text>
+            <View style={styles.sectionRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.section}>Ingredients</Text>
+                <Text style={styles.meta}>
+                  You have {haveCount} of {recipe.ingredients.length}
+                </Text>
+              </View>
+              <ServingsStepper value={servings} onChange={setServings} />
+            </View>
             <View style={[ui.card, { paddingHorizontal: 16 }]}>
-              {recipe.ingredients.map((ing, i) => (
-                <View key={`${ing.name}-${i}`} style={[styles.ingRow, i > 0 && styles.divider]}>
-                  <Text style={[styles.body, { flex: 1 }]}>{ing.name}</Text>
-                  <Text style={[styles.meta, missing.has(ing.name.toLowerCase()) && { color: colors.warnText }]}>
-                    {ing.measure}
-                  </Text>
-                </View>
-              ))}
+              {recipe.ingredients.map((ing, i) => {
+                const need = missing.has(ing.name.toLowerCase());
+                return (
+                  <View
+                    key={`${ing.name}-${i}`}
+                    style={[styles.ingRow, i > 0 && styles.divider]}
+                    accessible
+                    accessibilityLabel={`${ing.name}, ${scaleMeasure(ing.measure, factor)}${need ? ', you need to buy this' : ''}`}
+                  >
+                    <Feather
+                      name={need ? 'shopping-cart' : 'check-circle'}
+                      size={16}
+                      color={need ? colors.warnText : colors.accent}
+                    />
+                    <Text style={[styles.body, { flex: 1 }]}>{ing.name}</Text>
+                    <Text style={[styles.measure, need && { color: colors.warnText }]}>
+                      {scaleMeasure(ing.measure, factor)}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           </View>
 
           <View style={{ gap: 12 }}>
-            <Text style={styles.section}>Steps</Text>
-            {recipe.steps.map((step, i) => (
-              <View key={i} style={styles.step}>
-                <View style={styles.stepNumber}>
-                  <Text style={styles.stepNumberText}>{i + 1}</Text>
+            <Text style={styles.section}>
+              Steps <Text style={styles.meta}>· {recipe.steps.length}</Text>
+            </Text>
+            {recipe.steps.map((step, i) => {
+              const minutes = stepMinutes(step);
+              return (
+                <View key={i} style={styles.step}>
+                  <View style={styles.stepNumber}>
+                    <Text style={styles.stepNumberText}>{i + 1}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text style={styles.body}>{step}</Text>
+                    {minutes ? <StepTime minutes={minutes} /> : null}
+                  </View>
                 </View>
-                <Text style={[styles.body, { flex: 1 }]}>{step}</Text>
-              </View>
-            ))}
+              );
+            })}
+            {factor !== 1 ? (
+              <Text style={styles.meta}>
+                Amounts above are for {servings}; the steps are written for {baseServings}, so cooking times may change a
+                little.
+              </Text>
+            ) : null}
           </View>
+
+          {s.tip ? <NoteCard icon="star" title="Cook’s tip" text={s.tip} /> : null}
 
           {recipe.youtubeUrl || recipe.sourceUrl ? (
             <View style={{ gap: 4 }}>
@@ -178,7 +231,9 @@ const useStyles = makeStyles((colors) =>
     section: { fontSize: 15, fontWeight: '800', color: colors.text },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     body: { fontSize: 15, lineHeight: 22, color: colors.body },
-    ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    ingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+    measure: { fontSize: 14, color: colors.textMuted, maxWidth: '45%', textAlign: 'right' },
     divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
     step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
     stepNumber: {
