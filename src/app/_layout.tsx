@@ -70,6 +70,9 @@ function Screens() {
         <WebStack
           screenOptions={{
             headerShown: false,
+            // Without this the web stack lets the whole page grow and scroll instead of each
+            // screen, and the page is locked to the phone frame, so nothing scrolled.
+            headerMode: 'float',
             animation: 'slide_from_right',
             cardStyle: { backgroundColor: colors.background },
           }}
