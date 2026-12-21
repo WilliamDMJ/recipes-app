@@ -4,9 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddToListButton } from '../../components/AddToListButton';
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
-import { IconButton, PrimaryButton, SecondaryButton, Tag, useUiStyles } from '../../components/ui';
+import { IconButton, PrimaryButton, Tag, useUiStyles } from '../../components/ui';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useFavorites } from '../../lib/favorites';
@@ -93,9 +94,10 @@ export default function RecipeScreen() {
               ))}
             </View>
             {s.missing.length > 0 ? (
-              <AddMissingButton
-                toAdd={notYetOnList(shoppingList.items, s).length}
+              <AddToListButton
+                toAdd={notYetOnList(shoppingList.items, s)}
                 onAdd={() => shoppingList.addRecipe(s)}
+                onOpenList={() => router.push('/shopping-list')}
               />
             ) : null}
           </View>
@@ -141,20 +143,6 @@ export default function RecipeScreen() {
         </View>
       </ScrollView>
     </View>
-  );
-}
-
-/** One tap puts every missing ingredient on the shopping list. */
-function AddMissingButton({ toAdd, onAdd }: { toAdd: number; onAdd: () => void }) {
-  if (toAdd === 0) {
-    return <SecondaryButton title="On your shopping list" icon="check" onPress={() => router.push('/shopping-list')} />;
-  }
-  return (
-    <SecondaryButton
-      title={toAdd === 1 ? 'Add missing to shopping list' : `Add ${toAdd} missing to shopping list`}
-      icon="shopping-cart"
-      onPress={onAdd}
-    />
   );
 }
 
