@@ -1,3 +1,4 @@
+import '../lib/hideScrollbars';
 import { Stack } from 'expo-router';
 import WebStack from 'expo-router/js-stack';
 import { useEffect } from 'react';
