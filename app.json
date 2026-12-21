@@ -31,7 +31,8 @@
           "photosPermission": "Peekachef uses your photos to spot the food in your fridge.",
           "cameraPermission": "Peekachef uses the camera to take photos of your fridge."
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "scheme": "peekachef",
     "experiments": {

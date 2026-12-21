@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, styles as ui } from '../components/ui';
+import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
 import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
@@ -50,6 +51,12 @@ export default function FridgeScreen() {
   async function addFrom(source: 'camera' | 'library') {
     try {
       setError(null);
+      if (DEMO) {
+        const photos = source === 'camera' ? [nextDemoPhoto()] : allDemoPhotos();
+        store.addPhotos(photos);
+        scan(photos);
+        return;
+      }
       if (source === 'camera') {
         const photo = await takePhoto();
         if (photo) {
@@ -67,6 +74,10 @@ export default function FridgeScreen() {
   }
 
   function askForPhoto() {
+    if (DEMO) {
+      addFrom('camera');
+      return;
+    }
     Alert.alert('Add a photo', 'Take a new photo or choose some from your library.', [
       { text: 'Take photo', onPress: () => addFrom('camera') },
       { text: 'Choose photos', onPress: () => addFrom('library') },

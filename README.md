@@ -31,6 +31,10 @@ The app uses Claude to read the photos and choose recipes, so it needs an Anthro
 
 Each scan and each recipe search is one request to Claude, which costs a few cents.
 
+## Demo mode
+
+`npm run demo` starts the app with sample fridge photos, ingredients and recipes, so you can tap through it without an API key or internet. Press `w` to open it in a browser. A web copy is also on Claude: https://claude.ai/artifact/Df1UhhFZhxumH5Sv8xE38U
+
 ## How it's built
 
 - [Expo](https://expo.dev) SDK 58 and React Native, with Expo Router. Screens are in `src/app/`.
