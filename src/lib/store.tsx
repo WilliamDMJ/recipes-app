@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getApiKey } from './apiKey';
 import { identifyFood, rankRecipes, understandAnswer } from './claude';
 import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
 import { guessCategory } from './guessCategory';
-import { findCandidateRecipes } from './mealdb';
+import { loadRecipes, searchRecipeIds } from './mealdb';
+import { hasUnseen, nextUnseen, RECIPES_PER_BATCH } from './recipeBatches';
 import { fitsTastes, hasAnyTastes } from './tastes';
 import { useTastes } from './tastesStore';
 import type { Category, Guess, Ingredient, Photo, Suggestion } from './types';
@@ -21,7 +22,12 @@ type State = {
   scannedPhotoIds: string[];
   ingredients: Ingredient[];
   assumeStaples: boolean;
+  /** The recipes on screen now: at most 10 (RECIPES_PER_BATCH). */
   suggestions: Suggestion[];
+  /** Every recipe shown or looked at for this scan, so "Show 10 new recipes" never repeats one. */
+  seenRecipeIds: string[];
+  /** Whether there are recipes for these ingredients that haven't been shown yet. */
+  moreRecipes: boolean;
 };
 
 type Store = State & {
@@ -38,7 +44,13 @@ type Store = State & {
   /** The user typed what an unsure item is, e.g. "it's sour cream". */
   explainUnsure: (id: string, text: string) => Promise<void>;
   setAssumeStaples: (value: boolean) => void;
+  /** Finds the best 10 recipes for the ingredients. */
   findRecipes: () => Promise<void>;
+  /**
+   * Replaces the recipes on screen with 10 new ones for the same ingredients.
+   * When every recipe has been shown, starts again from the best ones.
+   */
+  refreshRecipes: () => Promise<void>;
   startOver: () => void;
 };
 
@@ -47,7 +59,25 @@ const StoreContext = createContext<Store | null>(null);
 let counter = 0;
 const newId = () => `i${Date.now()}-${counter++}`;
 
-const initial: State = { photos: [], scannedPhotoIds: [], ingredients: [], assumeStaples: true, suggestions: [] };
+const initial: State = {
+  photos: [],
+  scannedPhotoIds: [],
+  ingredients: [],
+  assumeStaples: true,
+  suggestions: [],
+  seenRecipeIds: [],
+  moreRecipes: false,
+};
+
+const recipeId = (s: Suggestion) => s.recipe.id;
+const sameId = (id: string) => id;
+
+type Batch = {
+  batch: Suggestion[];
+  seen: string[];
+  more: boolean;
+  anyFitTastes: boolean;
+};
 
 async function requireKey(): Promise<string> {
   const key = await getApiKey();
@@ -83,25 +113,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) =>
       s.ingredients.some((i) => sameName(i.name, trimmed))
         ? s
-        : { ...s, ingredients: [...s.ingredients, { id: newId(), name: trimmed, searchTerm: trimmed, category }] },
+        : {
+            ...s,
+            ingredients: [...s.ingredients, { id: newId(), name: trimmed, searchTerm: trimmed, category }],
+          },
     );
   }, []);
 
   const removeIngredient = useCallback((id: string) => {
-    setState((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }));
+    setState((s) => ({
+      ...s,
+      ingredients: s.ingredients.filter((i) => i.id !== id),
+    }));
   }, []);
 
   const toggleUseSoon = useCallback((id: string) => {
     setState((s) => ({
       ...s,
       ingredients: s.ingredients.map((i) =>
-        i.id === id ? { ...i, useSoon: !i.useSoon, useSoonNote: i.useSoon ? undefined : i.useSoonNote } : i,
+        i.id === id
+          ? {
+              ...i,
+              useSoon: !i.useSoon,
+              useSoonNote: i.useSoon ? undefined : i.useSoonNote,
+            }
+          : i,
       ),
     }));
   }, []);
 
   const answerUnsure = useCallback((id: string, answer: Guess) => {
-    setState((s) => ({ ...s, ingredients: applyAnswer(s.ingredients, id, answer) }));
+    setState((s) => ({
+      ...s,
+      ingredients: applyAnswer(s.ingredients, id, answer),
+    }));
   }, []);
 
   const explainUnsure = useCallback(
@@ -122,39 +167,116 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
 
+  // Every recipe found for the current ingredients, best first: full suggestions in demo mode,
+  // recipe ids from the collection otherwise (details are loaded a batch at a time).
+  const pool = useRef<{ demo: Suggestion[]; ids: string[] }>({
+    demo: [],
+    ids: [],
+  });
+
+  /** The next (up to) 10 recipes nobody has seen yet. */
+  const pickBatch = useCallback(
+    async (seen: string[]): Promise<Batch> => {
+      if (DEMO) {
+        const all = pool.current.demo;
+        const batch = nextUnseen(all, seen, recipeId, RECIPES_PER_BATCH);
+        const nowSeen = [...seen, ...batch.map(recipeId)];
+        return {
+          batch,
+          seen: nowSeen,
+          more: hasUnseen(all, nowSeen, recipeId),
+          anyFitTastes: true,
+        };
+      }
+      const key = await requireKey();
+      const ids = pool.current.ids;
+      const soon = soonItems(state.ingredients);
+      // Look at more recipes when some will be dropped for the person's diet, allergies or dislikes.
+      const lookAt = hasAnyTastes(tastes) ? 25 : 20;
+      let nowSeen = seen;
+      let anyFitTastes = false;
+      // If none of the next recipes fit, try a couple more groups before giving up.
+      for (let round = 0; round < 3; round++) {
+        const batchIds = nextUnseen(ids, nowSeen, sameId, lookAt);
+        if (batchIds.length === 0) break;
+        nowSeen = [...nowSeen, ...batchIds];
+        const candidates = (await loadRecipes(batchIds)).filter((r) => fitsTastes(r, tastes));
+        if (candidates.length === 0) continue;
+        anyFitTastes = true;
+        const ranked = await rankRecipes(
+          key,
+          state.ingredients.map((i) => i.name),
+          state.assumeStaples,
+          candidates,
+          soon.map((i) => i.name),
+          tastes.cuisines,
+        );
+        if (ranked.length > 0) {
+          const batch = putUseItUpFirst(ranked.slice(0, RECIPES_PER_BATCH), state.ingredients);
+          return {
+            batch,
+            seen: nowSeen,
+            more: hasUnseen(ids, nowSeen, sameId),
+            anyFitTastes,
+          };
+        }
+      }
+      return { batch: [], seen: nowSeen, more: false, anyFitTastes };
+    },
+    [state.ingredients, state.assumeStaples, tastes],
+  );
+
   const findRecipes = useCallback(async () => {
     if (DEMO) {
       const demo = await demoFindRecipes(
         state.ingredients.map((i) => i.name),
         state.assumeStaples,
       );
-      setState((s) => ({ ...s, suggestions: putUseItUpFirst(demo, state.ingredients) }));
-      return;
+      pool.current = {
+        demo: putUseItUpFirst(demo, state.ingredients),
+        ids: [],
+      };
+    } else {
+      await requireKey();
+      // The most useful ingredients come first (see identifyFood), so search with the top ones.
+      // Use-soon items go first so the search finds recipes for them.
+      const soon = soonItems(state.ingredients);
+      const terms = [...soon, ...state.ingredients.filter((i) => !i.useSoon)].slice(0, 12).map((i) => i.searchTerm);
+      const ids = await searchRecipeIds(terms);
+      if (ids.length === 0) throw new Error('No recipes found for these ingredients. Try adding a few more.');
+      pool.current = { demo: [], ids };
     }
-    const key = await requireKey();
-    // The most useful ingredients come first (see identifyFood), so search with the top ones.
-    // Use-soon items go first so the search finds recipes for them.
-    const soon = soonItems(state.ingredients);
-    const terms = [...soon, ...state.ingredients.filter((i) => !i.useSoon)].slice(0, 12).map((i) => i.searchTerm);
-    // Look at more recipes when some will be dropped for the person's diet, allergies or dislikes.
-    const found = await findCandidateRecipes(terms, hasAnyTastes(tastes) ? 25 : 15);
-    if (found.length === 0) throw new Error('No recipes found for these ingredients. Try adding a few more.');
-    const candidates = found.filter((r) => fitsTastes(r, tastes));
-    if (candidates.length === 0)
+    const { batch, seen, more, anyFitTastes } = await pickBatch([]);
+    if (!anyFitTastes)
       throw new Error(
         'None of the recipes found fit your tastes. Try adding more ingredients, or change your tastes in Settings.',
       );
-    const suggestions = await rankRecipes(
-      key,
-      state.ingredients.map((i) => i.name),
-      state.assumeStaples,
-      candidates,
-      soon.map((i) => i.name),
-      tastes.cuisines,
-    );
-    if (suggestions.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
-    setState((s) => ({ ...s, suggestions: putUseItUpFirst(suggestions, state.ingredients) }));
-  }, [state.ingredients, state.assumeStaples, tastes]);
+    if (batch.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
+    setState((s) => ({
+      ...s,
+      suggestions: batch,
+      seenRecipeIds: seen,
+      moreRecipes: more,
+    }));
+  }, [state.ingredients, state.assumeStaples, pickBatch]);
+
+  const refreshRecipes = useCallback(async () => {
+    // Once every recipe has been shown, go round again from the best ones.
+    const startAgain = !state.moreRecipes;
+    if (DEMO) await new Promise((resolve) => setTimeout(resolve, 900));
+    const { batch, seen, more } = await pickBatch(startAgain ? [] : state.seenRecipeIds);
+    if (batch.length === 0) {
+      // Nothing new fits after all: keep what's on screen and offer to start again.
+      setState((s) => ({ ...s, moreRecipes: false }));
+      return;
+    }
+    setState((s) => ({
+      ...s,
+      suggestions: batch,
+      seenRecipeIds: seen,
+      moreRecipes: more,
+    }));
+  }, [state.moreRecipes, state.seenRecipeIds, pickBatch]);
 
   // Keep the user's cooking preference when starting a new scan.
   const startOver = useCallback(() => setState((s) => ({ ...initial, assumeStaples: s.assumeStaples })), []);
@@ -172,6 +294,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       explainUnsure,
       setAssumeStaples,
       findRecipes,
+      refreshRecipes,
       startOver,
     }),
     [
@@ -186,6 +309,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       explainUnsure,
       setAssumeStaples,
       findRecipes,
+      refreshRecipes,
       startOver,
     ],
   );
