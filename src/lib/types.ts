@@ -26,6 +26,10 @@ export type Ingredient = {
   /** Generic name used to search the recipe collection, e.g. "Cheddar Cheese". */
   searchTerm: string;
   category: Category;
+  /** Should be eaten soon: marked by the user, or the AI saw it looks past its best. */
+  useSoon?: boolean;
+  /** Why the AI thinks it should be used soon, e.g. "Leaves look wilted". */
+  useSoonNote?: string;
 };
 
 export type RecipeIngredient = { name: string; measure: string };
@@ -50,4 +54,6 @@ export type Suggestion = {
   minutes: number;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   why: string;
+  /** Use-soon items this recipe uses up, named as in the fridge list. */
+  usesUp?: string[];
 };

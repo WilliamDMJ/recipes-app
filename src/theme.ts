@@ -10,6 +10,10 @@ export const colors = {
   accentBorder: '#9DBFA4',
   warnBg: '#FDECEA',
   warnText: '#A8362B',
+  // "Use it up first": food to eat soon.
+  soonBg: '#FFF4DE',
+  soonBorder: '#E9B65C',
+  soonText: '#7A4E00',
 };
 
 export const radius = { card: 24, pill: 22 };
