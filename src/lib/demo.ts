@@ -9,15 +9,17 @@ export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 const uri = (module: number) => Asset.fromModule(module).uri;
 
-type DemoPhoto = { name: string; image: number; food: [string, Category][] };
+/** Name, type, and for food that looks past its best, what the AI would say about it. */
+type DemoFood = [name: string, category: Category, useSoonNote?: string];
+type DemoPhoto = { name: string; image: number; food: DemoFood[] };
 
 const PHOTOS: DemoPhoto[] = [
   {
     name: 'Shelves',
     image: require('../../assets/demo/shelves.jpg'),
     food: [
-      ['Tomatoes', 'Produce'],
-      ['Spinach', 'Produce'],
+      ['Tomatoes', 'Produce', 'Very ripe and a bit soft'],
+      ['Spinach', 'Produce', 'Leaves look wilted'],
       ['Carrots', 'Produce'],
       ['Eggs', 'Dairy & eggs'],
       ['Feta', 'Dairy & eggs'],
@@ -31,7 +33,7 @@ const PHOTOS: DemoPhoto[] = [
       ['Milk', 'Dairy & eggs'],
       ['Butter', 'Dairy & eggs'],
       ['Cheddar', 'Dairy & eggs'],
-      ['Yogurt', 'Dairy & eggs'],
+      ['Yogurt', 'Dairy & eggs', 'Opened pot'],
       ['Lemon', 'Produce'],
       ['Chicken thighs', 'Meat & fish'],
       ['Mustard', 'Pantry & sauces'],
@@ -69,7 +71,13 @@ export async function demoIdentifyFood(photos: Photo[]): Promise<Omit<Ingredient
   await wait(1800 + 900 * photos.length);
   return photos.flatMap((p) => {
     const demo = PHOTOS[Number(p.base64.replace('demo:', ''))];
-    return (demo?.food ?? []).map(([name, category]) => ({ name, searchTerm: name, category }));
+    return (demo?.food ?? []).map(([name, category, useSoonNote]) => ({
+      name,
+      searchTerm: name,
+      category,
+      useSoon: !!useSoonNote,
+      useSoonNote,
+    }));
   });
 }
 

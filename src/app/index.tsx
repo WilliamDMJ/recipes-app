@@ -25,6 +25,7 @@ import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
+import { soonItems } from '../lib/useItUp';
 import { colors, radius } from '../theme';
 
 type Filter = 'All' | Category;
@@ -139,6 +140,8 @@ export default function FridgeScreen() {
             onRetry={unscannedPhotos.length > 0 && scanning === 0 ? () => scan(unscannedPhotos) : undefined}
           />
         ) : null}
+
+        {store.ingredients.length > 0 ? <UseItUp /> : null}
 
         {store.ingredients.length > 0 || scanning === 0 ? <IngredientList /> : null}
       </ScrollView>
@@ -337,8 +340,43 @@ function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void })
   );
 }
 
+/** The food to eat first. Recipes that use it are shown first. */
+function UseItUp() {
+  const { ingredients, toggleUseSoon } = useStore();
+  const soon = soonItems(ingredients);
+  if (soon.length === 0) return null;
+  return (
+    <View style={styles.soonCard}>
+      <View style={ui.row}>
+        <Feather name="clock" size={18} color={colors.soonText} />
+        <Text style={styles.soonTitle} accessibilityRole="header">
+          Use it up first
+        </Text>
+      </View>
+      <Text style={styles.soonHint}>Recipes that use these come first.</Text>
+      {soon.map((item) => (
+        <View key={item.id} style={styles.soonItem}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.soonName}>{item.name}</Text>
+            {item.useSoonNote ? <Text style={styles.soonNote}>{item.useSoonNote}</Text> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name} is fine, stop marking it use soon`}
+            onPress={() => toggleUseSoon(item.id)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.soonClear, pressed && ui.pressed]}
+          >
+            <Text style={styles.soonClearText}>It’s fine</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function IngredientList() {
-  const { ingredients, removeIngredient, addIngredient } = useStore();
+  const { ingredients, removeIngredient, addIngredient, toggleUseSoon } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -359,7 +397,10 @@ function IngredientList() {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={styles.sectionLabel}>Ingredients</Text>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.sectionLabel}>Ingredients</Text>
+        <Text style={[styles.muted, { fontSize: 13 }]}>Tap an item to mark it to use soon.</Text>
+      </View>
 
       {ingredients.length > 6 ? (
         <View style={styles.search}>
@@ -402,7 +443,12 @@ function IngredientList() {
           ) : null}
           <View style={styles.chips}>
             {group.items.map((item) => (
-              <IngredientChip key={item.id} item={item} onRemove={() => removeIngredient(item.id)} />
+              <IngredientChip
+                key={item.id}
+                item={item}
+                onToggleSoon={() => toggleUseSoon(item.id)}
+                onRemove={() => removeIngredient(item.id)}
+              />
             ))}
           </View>
         </View>
@@ -444,10 +490,27 @@ function IconButtonSmall({ icon, label, onPress }: { icon: 'x'; label: string; o
   );
 }
 
-function IngredientChip({ item, onRemove }: { item: Ingredient; onRemove: () => void }) {
+function IngredientChip({
+  item,
+  onToggleSoon,
+  onRemove,
+}: {
+  item: Ingredient;
+  onToggleSoon: () => void;
+  onRemove: () => void;
+}) {
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{item.name}</Text>
+    <View style={[styles.chip, item.useSoon && styles.chipSoon]}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={`${item.name}, use soon`}
+        accessibilityState={{ checked: !!item.useSoon }}
+        onPress={onToggleSoon}
+        style={({ pressed }) => [styles.chipMain, pressed && ui.pressed]}
+      >
+        {item.useSoon ? <Feather name="clock" size={15} color={colors.soonText} /> : null}
+        <Text style={[styles.chipText, item.useSoon && { color: colors.soonText }]}>{item.name}</Text>
+      </Pressable>
       <IconButtonSmall icon="x" label={`Remove ${item.name}`} onPress={onRemove} />
     </View>
   );
@@ -614,10 +677,35 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
-    paddingLeft: 16,
     paddingRight: 6,
   },
   chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
+  chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
+  soonCard: {
+    backgroundColor: colors.soonBg,
+    borderRadius: radius.card,
+    borderWidth: 1.5,
+    borderColor: colors.soonBorder,
+    padding: 16,
+    gap: 10,
+  },
+  soonTitle: { fontSize: 17, fontWeight: '800', color: colors.soonText },
+  soonHint: { fontSize: 14, color: colors.soonText, marginTop: -4 },
+  soonItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingLeft: 14,
+    paddingRight: 8,
+  },
+  soonName: { fontSize: 15, fontWeight: '800', color: colors.text },
+  soonNote: { fontSize: 13, color: colors.textMuted, marginTop: 1 },
+  soonClear: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+  soonClearText: { fontSize: 13, fontWeight: '800', color: colors.accent },
   chipX: {
     width: 32,
     height: 32,

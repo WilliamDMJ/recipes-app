@@ -3,18 +3,21 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
 import { ShoppingListButton } from '../components/ShoppingListButton';
 import { Header, IconButton, Pill, styles as ui } from '../components/ui';
 import { useStore } from '../lib/store';
 import type { Suggestion } from '../lib/types';
+import { listNames } from '../lib/useItUp';
 import { colors } from '../theme';
 
-const FILTERS = ['All', 'Under 30 min', 'Nothing missing'] as const;
+const FILTERS = ['All', 'Uses up food', 'Under 30 min', 'Nothing missing'] as const;
 type Filter = (typeof FILTERS)[number];
 
 function matches(s: Suggestion, filter: Filter) {
   if (filter === 'Under 30 min') return s.minutes <= 30;
   if (filter === 'Nothing missing') return s.missing.length === 0;
+  if (filter === 'Uses up food') return (s.usesUp?.length ?? 0) > 0;
   return true;
 }
 
@@ -23,6 +26,8 @@ export default function RecipesScreen() {
   const { suggestions } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const shown = suggestions.filter((s) => matches(s, filter));
+  // Only offer "Uses up food" when some recipe does.
+  const filters = FILTERS.filter((f) => f !== 'Uses up food' || suggestions.some((s) => s.usesUp?.length));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
@@ -39,7 +44,7 @@ export default function RecipesScreen() {
         contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 16 }]}
         ListHeaderComponent={
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <Pill key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
             ))}
           </View>
@@ -59,7 +64,9 @@ function RecipeCard({ suggestion: s }: { suggestion: Suggestion }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${s.recipe.name}, ${s.minutes} minutes, ${badge}`}
+      accessibilityLabel={`${s.recipe.name}, ${s.minutes} minutes, ${badge}${
+        s.usesUp?.length ? `, uses up your ${listNames(s.usesUp)}` : ''
+      }`}
       onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: s.recipe.id } })}
       style={({ pressed }) => [ui.card, styles.card, pressed && ui.pressed]}
     >
@@ -84,6 +91,12 @@ function RecipeCard({ suggestion: s }: { suggestion: Suggestion }) {
           {s.recipe.cuisine && s.recipe.cuisine !== 'Unknown' ? ` · ${s.recipe.cuisine}` : ''}
         </Text>
         <Text style={styles.why}>{s.why}</Text>
+        {s.usesUp?.length ? (
+          <View style={styles.usesUp}>
+            <Feather name="clock" size={14} color={colors.soonText} />
+            <Text style={styles.usesUpText}>Uses up your {listNames(s.usesUp)}</Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -116,5 +129,17 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, fontWeight: '800', color: colors.text },
   meta: { fontSize: 14, color: colors.textMuted },
   why: { fontSize: 14, color: colors.text, marginTop: 4, lineHeight: 20 },
+  usesUp: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    backgroundColor: colors.soonBg,
+    borderRadius: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  usesUpText: { fontSize: 13, fontWeight: '800', color: colors.soonText },
   empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
 });
