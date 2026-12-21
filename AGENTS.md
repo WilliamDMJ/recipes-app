@@ -32,6 +32,10 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+## Bug scan after every change
+
+After any change or new feature, and before you commit it or open a pull request, run the **bug-fixer** agent (`.claude/agents/bug-fixer.md`) to scan the change for bugs. Fix the real bugs it finds in the change, and mention the scan's result in the pull request description. Pull requests are also scanned on GitHub by `.github/workflows/bug-scan.yml`.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
