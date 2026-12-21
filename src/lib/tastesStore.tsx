@@ -33,6 +33,8 @@ type TastesStore = {
   /** True on first launch, until the person saves or skips the tastes screen. */
   needsSetup: boolean;
   saveTastes: (tastes: Tastes) => void;
+  /** Asks the setup questions again, e.g. after signing up as someone new. */
+  restartSetup: () => void;
 };
 
 const TastesContext = createContext<TastesStore | null>(null);
@@ -51,14 +53,22 @@ export function TastesProvider({ children }: { children: ReactNode }) {
     save({ tastes, setupDone: true }).catch(() => {});
   }, []);
 
+  const restartSetup = useCallback(() => {
+    setState((s) => {
+      save({ tastes: s.tastes, setupDone: false }).catch(() => {});
+      return { ...s, setupDone: false };
+    });
+  }, []);
+
   const value = useMemo<TastesStore>(
     () => ({
       tastes: state.tastes,
       loaded: state.loaded,
       needsSetup: state.loaded && !state.setupDone,
       saveTastes,
+      restartSetup,
     }),
-    [state, saveTastes],
+    [state, saveTastes, restartSetup],
   );
 
   return <TastesContext.Provider value={value}>{children}</TastesContext.Provider>;

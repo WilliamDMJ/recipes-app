@@ -1,12 +1,14 @@
 import { goBack } from '../lib/nav';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, Pill, PrimaryButton, useUiStyles } from '../components/ui';
+import { useAccount } from '../lib/account';
 import { getApiKey, setApiKey } from '../lib/apiKey';
-import { useStore } from '../lib/store';
+import { describeList } from '../lib/kitchen';
+import { useKitchen } from '../lib/kitchenStore';
 import { describeTastes } from '../lib/tastes';
 import { useTastes } from '../lib/tastesStore';
 import { makeStyles, useTheme, type ThemeMode } from '../theme';
@@ -24,8 +26,9 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [key, setKey] = useState('');
   const [saved, setSaved] = useState(false);
-  const { assumeStaples, setAssumeStaples } = useStore();
+  const { kitchen } = useKitchen();
   const { tastes } = useTastes();
+  const account = useAccount();
 
   useEffect(() => {
     getApiKey().then((k) => setKey(k ?? ''));
@@ -43,6 +46,27 @@ export default function SettingsScreen() {
         contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={[ui.card, styles.card]}>
+          <Text style={styles.label}>Account</Text>
+          <Text style={styles.help}>
+            {account.status === 'signedIn'
+              ? `Signed in as ${account.name ? `${account.name} (${account.email})` : account.email}.`
+              : 'You’re using Peekachef without an account.'}{' '}
+            Accounts aren’t connected yet, so everything stays on this phone.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              account.signOut();
+              router.replace('/welcome');
+            }}
+            hitSlop={8}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            <Text style={styles.link}>{account.status === 'signedIn' ? 'Log out' : 'Log in or sign up'}</Text>
+          </Pressable>
+        </View>
+
         <View style={[ui.card, styles.card]}>
           <Text style={styles.label}>Claude API key</Text>
           <Text style={styles.help}>
@@ -71,37 +95,19 @@ export default function SettingsScreen() {
           <PrimaryButton title={saved ? 'Saved' : 'Save key'} onPress={save} />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Your tastes: ${describeTastes(tastes)}. Edit`}
-          onPress={() => router.push('/tastes')}
-          style={({ pressed }) => [ui.card, styles.card, pressed && ui.pressed]}
-        >
-          <View style={styles.linkRow}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.label}>Your tastes</Text>
-              <Text style={styles.help}>{describeTastes(tastes)}</Text>
-            </View>
-            <Text style={styles.link}>Edit</Text>
-          </View>
-        </Pressable>
+        <LinkCard title="Your tastes" summary={describeTastes(tastes)} onPress={() => router.push('/tastes')} />
 
-        <View style={[ui.card, styles.card]}>
-          <Text style={styles.label}>Cooking</Text>
-          <View style={styles.toggleRow}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.toggleTitle}>Assume basics at home</Text>
-              <Text style={styles.help}>Salt, oil, sugar, flour and spices</Text>
-            </View>
-            <Switch
-              value={assumeStaples}
-              onValueChange={setAssumeStaples}
-              accessibilityLabel="Assume basics at home"
-              trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
-              thumbColor={colors.onAccent}
-            />
-          </View>
-        </View>
+        <LinkCard
+          title="Appliances"
+          summary={describeList(kitchen.appliances, 'None ticked')}
+          onPress={() => router.push('/appliances')}
+        />
+
+        <LinkCard
+          title="Basics at home"
+          summary={describeList(kitchen.basics, 'None ticked: recipes list salt, oil and the rest as missing')}
+          onPress={() => router.push('/basics')}
+        />
 
         <View style={[ui.card, styles.card]}>
           <Text style={styles.label}>Appearance</Text>
@@ -137,6 +143,28 @@ export default function SettingsScreen() {
   );
 }
 
+/** A Settings card that opens another screen, showing a short summary of what is set there. */
+function LinkCard({ title, summary, onPress }: { title: string; summary: string; onPress: () => void }) {
+  const styles = useStyles();
+  const ui = useUiStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${summary}. Edit`}
+      onPress={onPress}
+      style={({ pressed }) => [ui.card, styles.card, pressed && ui.pressed]}
+    >
+      <View style={styles.linkRow}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.label}>{title}</Text>
+          <Text style={styles.help}>{summary}</Text>
+        </View>
+        <Text style={styles.link}>Edit</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, gap: 16 },
@@ -152,7 +180,6 @@ const useStyles = makeStyles((colors) =>
       color: colors.text,
     },
     link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 8 },
-    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
     toggleTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
     pills: {
       flexDirection: 'row',

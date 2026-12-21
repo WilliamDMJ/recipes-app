@@ -1,3 +1,4 @@
+import { splitLongSteps } from './recipeDetail';
 import type { Recipe } from './types';
 
 // TheMealDB: free recipe collection with a photo for every dish.
@@ -33,10 +34,13 @@ function toRecipe(m: MealFull): Recipe {
     const name = m[`strIngredient${i}`]?.trim();
     if (name) ingredients.push({ name, measure: m[`strMeasure${i}`]?.trim() ?? '' });
   }
-  const steps = (m.strInstructions ?? '')
-    .split(/\r?\n+/)
-    .map((s) => s.replace(/^\s*(step\s*)?\d+[.):]?\s*/i, '').trim())
-    .filter((s) => s.length > 2);
+  // Some recipes come as one long paragraph: split those into shorter steps.
+  const steps = splitLongSteps(
+    (m.strInstructions ?? '')
+      .split(/\r?\n+/)
+      .map((s) => s.replace(/^\s*(step\s*)?\d+[.):]?\s*/i, '').trim())
+      .filter((s) => s.length > 2),
+  );
   return {
     id: m.idMeal ?? '',
     name: m.strMeal ?? 'Recipe',
@@ -51,22 +55,22 @@ function toRecipe(m: MealFull): Recipe {
 }
 
 /**
- * Finds recipes that use the most of the given ingredients.
- * Searches each ingredient, counts how many of them each recipe uses, and loads
- * the full details of the best `limit` recipes.
+ * Ids of every recipe that uses any of the given ingredients, those using the most of them first.
+ * Only the search lists are loaded here; `loadRecipes` gets full details for a batch at a time.
  */
-export async function findCandidateRecipes(searchTerms: string[], limit = 15): Promise<Recipe[]> {
+export async function searchRecipeIds(searchTerms: string[]): Promise<string[]> {
   const unique = [...new Set(searchTerms.map((t) => t.trim()).filter(Boolean))];
   const lists = await Promise.all(unique.map((t) => mealsWithIngredient(t).catch(() => [])));
 
   const hits = new Map<string, number>();
   for (const list of lists) for (const meal of list) hits.set(meal.idMeal, (hits.get(meal.idMeal) ?? 0) + 1);
 
-  const bestIds = [...hits.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([id]) => id);
+  // Stable sort: on a tie, recipes found for the first (most useful) ingredients stay first.
+  return [...hits.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
 
-  const recipes = await Promise.all(bestIds.map((id) => lookupRecipe(id).catch(() => null)));
+/** Full details for these recipes. Any that fail to load are left out. */
+export async function loadRecipes(ids: string[]): Promise<Recipe[]> {
+  const recipes = await Promise.all(ids.map((id) => lookupRecipe(id).catch(() => null)));
   return recipes.filter((r): r is Recipe => r !== null);
 }

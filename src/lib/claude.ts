@@ -176,8 +176,25 @@ const RANK_SCHEMA = {
           minutes: { type: 'integer' },
           difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard'] },
           why: { type: 'string' },
+          servings: { type: 'integer' },
+          prepMinutes: { type: 'integer' },
+          cookMinutes: { type: 'integer' },
+          calories: { type: 'integer' },
+          tip: { type: 'string' },
         },
-        required: ['id', 'fromFridge', 'missing', 'minutes', 'difficulty', 'why'],
+        required: [
+          'id',
+          'fromFridge',
+          'missing',
+          'minutes',
+          'difficulty',
+          'why',
+          'servings',
+          'prepMinutes',
+          'cookMinutes',
+          'calories',
+          'tip',
+        ],
         additionalProperties: false,
       },
     },
@@ -192,7 +209,8 @@ type RankResult = { suggestions: (Omit<Suggestion, 'recipe'> & { id: string })[]
 export async function rankRecipes(
   apiKey: string,
   fridge: string[],
-  assumePantryStaples: boolean,
+  /** Basics the person keeps at home (salt, oil...), from Settings. */
+  basics: string[],
   candidates: Recipe[],
   useSoon: string[] = [],
   favouriteCuisines: string[] = [],
@@ -200,12 +218,14 @@ export async function rankRecipes(
   const list = candidates
     .map(
       (r) =>
-        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients.map((i) => i.name).join(', ')}`,
+        `id ${r.id}: ${r.name} (${r.category}, ${r.cuisine})\n  ingredients: ${r.ingredients
+          .map((i) => `${i.name}${i.measure ? ` (${i.measure})` : ''}`)
+          .join(', ')}`,
     )
     .join('\n');
-  const staples = assumePantryStaples
-    ? 'Assume they also have basic pantry staples: salt, pepper, cooking oil, water, sugar, flour and common dried herbs and spices. Never list those as missing.'
-    : 'Assume they have only salt, pepper and water besides what is listed.';
+  const staples = basics.length
+    ? `They also keep these basics at home: ${basics.join(', ').toLowerCase()}, and water. Never list those as missing.`
+    : 'Besides what is listed they only have water: list anything else a recipe needs, even salt or oil, as missing.';
   const soon = useSoon.length
     ? `\nThese need using up in the next day or two, so strongly prefer recipes that use them: ${useSoon.join(', ')}. When a pick uses one, say so in "why".\n`
     : '';
@@ -220,7 +240,7 @@ ${favourites}
 Here are recipes from a recipe collection:
 ${list}
 
-Pick up to 8 recipes they can make most easily with what they have. Prefer recipes with nothing or very little missing, and prefer ones that use more of their ingredients. Leave out recipes that need several important ingredients they don't have. Order best first.
+Pick up to 10 recipes they can make most easily with what they have. Prefer recipes with nothing or very little missing, and prefer ones that use more of their ingredients. Leave out recipes that need several important ingredients they don't have. Order best first.
 
 For each pick give:
 - "id": the recipe id from the list above
@@ -228,7 +248,11 @@ For each pick give:
 - "missing": recipe ingredients they don't have, in plain words (empty if none)
 - "minutes": a realistic total cooking time
 - "difficulty": Easy, Medium or Hard
-- "why": one short, friendly sentence on why it fits (at most 15 words)`;
+- "why": one short, friendly sentence on why it fits (at most 15 words)
+- "servings": how many people the recipe's amounts serve
+- "prepMinutes" and "cookMinutes": realistic hands-on prep time and cooking time (they add up to "minutes")
+- "calories": a rough estimate of calories per serving
+- "tip": one practical cook's tip for this dish (at most 20 words)`;
 
   const { data: result } = await askForJson<RankResult>(apiKey, [{ type: 'text', text }], RANK_SCHEMA);
   const byId = new Map(candidates.map((r) => [r.id, r]));
