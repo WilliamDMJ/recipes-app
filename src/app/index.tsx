@@ -1,20 +1,30 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Animated, Easing, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, styles as ui } from '../components/ui';
+import { QuickCheck } from '../components/QuickCheck';
+import { ShoppingListButton } from '../components/ShoppingListButton';
+import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, useUiStyles } from '../components/ui';
+import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
+import { guessCategory } from '../lib/guessCategory';
 import { pickPhotos, takePhoto } from '../lib/photos';
 import { MissingKeyError, useStore } from '../lib/store';
+import { useTastes } from '../lib/tastesStore';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
-import { colors, radius } from '../theme';
+import { soonItems } from '../lib/useItUp';
+import { makeStyles, radius, useTheme } from '../theme';
 
 type Filter = 'All' | Category;
 
 export default function FridgeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const tastes = useTastes();
   // Number of photo scans running right now.
   const [scanning, setScanning] = useState(0);
   const [finding, setFinding] = useState(false);
@@ -35,6 +45,12 @@ export default function FridgeScreen() {
   async function addFrom(source: 'camera' | 'library') {
     try {
       setError(null);
+      if (DEMO) {
+        const photos = source === 'camera' ? [nextDemoPhoto()] : allDemoPhotos();
+        store.addPhotos(photos);
+        scan(photos);
+        return;
+      }
       if (source === 'camera') {
         const photo = await takePhoto();
         if (photo) {
@@ -52,6 +68,10 @@ export default function FridgeScreen() {
   }
 
   function askForPhoto() {
+    if (DEMO) {
+      addFrom('camera');
+      return;
+    }
     Alert.alert('Add a photo', 'Take a new photo or choose some from your library.', [
       { text: 'Take photo', onPress: () => addFrom('camera') },
       { text: 'Choose photos', onPress: () => addFrom('library') },
@@ -72,11 +92,31 @@ export default function FridgeScreen() {
     }
   }
 
-  const settingsButton = <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />;
+  const settingsButton = (
+    <View style={styles.topButtons}>
+      <ShoppingListButton hideWhenEmpty />
+      <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+    </View>
+  );
   const startOver =
     store.photos.length > 0 || store.ingredients.length > 0 ? (
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
     ) : undefined;
+
+  // First launch: ask about diet, allergies and favourite food before anything else.
+  if (!tastes.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (tastes.needsSetup) return <Redirect href="/tastes?setup=1" />;
+
+  if (store.photos.length === 0 && store.ingredients.length === 0) {
+    return (
+      <Welcome
+        error={error}
+        onCamera={() => addFrom('camera')}
+        onLibrary={() => addFrom('library')}
+        settingsButton={settingsButton}
+      />
+    );
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
@@ -84,45 +124,33 @@ export default function FridgeScreen() {
         <Header title="Your fridge" left={startOver} right={settingsButton} />
       </View>
       <ScrollView contentContainerStyle={[styles.pad, styles.content]} keyboardShouldPersistTaps="handled">
-        {store.photos.length === 0 ? (
-          <EmptyState onCamera={() => addFrom('camera')} onLibrary={() => addFrom('library')} />
+        {scanning > 0 && store.ingredients.length === 0 ? (
+          <Scanning />
         ) : (
           <PhotoRow scanning={scanning > 0} onAdd={askForPhoto} />
         )}
 
         {error ? (
-          <View style={styles.error}>
-            <Text style={styles.errorText}>{error.message}</Text>
-            {error.needsKey ? (
-              <Pressable accessibilityRole="link" onPress={() => router.push('/settings')}>
-                <Text style={styles.link}>Open Settings</Text>
-              </Pressable>
-            ) : null}
-            {unscannedPhotos.length > 0 && scanning === 0 ? (
-              <Pressable accessibilityRole="button" onPress={() => scan(unscannedPhotos)}>
-                <Text style={styles.link}>Try again</Text>
-              </Pressable>
-            ) : null}
-          </View>
+          <ErrorBox
+            error={error}
+            onRetry={unscannedPhotos.length > 0 && scanning === 0 ? () => scan(unscannedPhotos) : undefined}
+          />
         ) : null}
 
-        {store.photos.length > 0 || store.ingredients.length > 0 ? <IngredientList /> : null}
+        {store.ingredients.length > 0 ? <QuickCheck /> : null}
+
+        {store.ingredients.length > 0 ? <UseItUp /> : null}
+
+        {store.ingredients.length > 0 || scanning === 0 ? <IngredientList /> : null}
       </ScrollView>
 
       {store.ingredients.length > 0 ? (
         <View style={[styles.pad, styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: store.assumeStaples }}
-            onPress={() => store.setAssumeStaples(!store.assumeStaples)}
-            style={styles.checkRow}
-          >
-            <View style={[styles.checkbox, store.assumeStaples && styles.checkboxOn]}>
-              {store.assumeStaples ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
-            </View>
-            <Text style={styles.muted}>Assume I have salt, oil and spices</Text>
-          </Pressable>
           <PrimaryButton title="Find recipes" onPress={findRecipes} loading={finding} disabled={scanning > 0} />
+        </View>
+      ) : scanning > 0 ? (
+        <View style={[styles.pad, styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+          <SecondaryButton title="Add another photo" icon="plus" onPress={askForPhoto} />
         </View>
       ) : null}
     </View>
@@ -136,26 +164,139 @@ function toError(e: unknown) {
   };
 }
 
-function EmptyState({ onCamera, onLibrary }: { onCamera: () => void; onLibrary: () => void }) {
+function ErrorBox({ error, onRetry }: { error: { message: string; needsKey: boolean }; onRetry?: () => void }) {
+  const styles = useStyles();
   return (
-    <View style={[ui.card, styles.empty]}>
-      <View style={styles.emptyIcon}>
-        <Feather name="camera" size={34} color={colors.accent} />
+    <View style={styles.error}>
+      <Text style={styles.errorText}>{error.message}</Text>
+      {error.needsKey ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/settings')}>
+          <Text style={styles.link}>Open Settings</Text>
+        </Pressable>
+      ) : null}
+      {onRetry ? (
+        <Pressable accessibilityRole="button" onPress={onRetry}>
+          <Text style={styles.link}>Try again</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function Welcome({
+  error,
+  onCamera,
+  onLibrary,
+  settingsButton,
+}: {
+  error: { message: string; needsKey: boolean } | null;
+  onCamera: () => void;
+  onLibrary: () => void;
+  settingsButton: ReactNode;
+}) {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.screen, styles.pad, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
+        {settingsButton}
       </View>
-      <Text style={styles.title}>Snap your fridge</Text>
-      <Text style={[styles.muted, { textAlign: 'center' }]}>
-        Take a few photos of your shelves, door, freezer or cupboard. We will list the food and suggest meals you can
-        make.
-      </Text>
-      <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>
+      <View style={styles.brand}>
+        <Image source={require('../../assets/logo.png')} style={styles.brandLogo} accessibilityIgnoresInvertColors />
+        <Text style={styles.brandName} accessibilityRole="header">
+          Peekachef
+        </Text>
+      </View>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, gap: 12 }} showsVerticalScrollIndicator={false}>
+        <Image
+          source={require('../../assets/fridge.png')}
+          style={styles.welcomeArt}
+          contentFit="contain"
+          accessibilityLabel="An open fridge with vegetables, eggs and milk"
+        />
+        <Text style={styles.headline}>What’s for dinner?{'\n'}Ask your fridge.</Text>
+        <Text style={[styles.muted, { fontSize: 16, lineHeight: 24 }]}>
+          Take a few photos of your fridge, freezer or cupboard. We’ll list the food and show meals you can make with
+          it.
+        </Text>
+        {error ? <ErrorBox error={error} /> : null}
+      </ScrollView>
+      <View style={{ gap: 10, paddingTop: 12 }}>
         <PrimaryButton title="Take photo" icon="camera" onPress={onCamera} />
-        <SecondaryButton title="Choose photos" icon="image" onPress={onLibrary} />
+        <SecondaryButton title="Choose from photos" icon="image" onPress={onLibrary} />
+        <Text style={[styles.muted, { textAlign: 'center', fontSize: 13 }]}>
+          Tip: one photo per shelf gives the best results.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Scanning() {
+  const styles = useStyles();
+  const { photos, scannedPhotoIds } = useStore();
+  const latest = photos[photos.length - 1];
+  const done = photos.filter((p) => scannedPhotoIds.includes(p.id)).length;
+  const [progress] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: 10000,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: false,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [progress]);
+
+  return (
+    <View style={{ gap: 14 }}>
+      {latest ? (
+        <View>
+          <Image
+            source={{ uri: latest.uri }}
+            style={styles.scanPhoto}
+            contentFit="cover"
+            accessibilityLabel="Your latest photo"
+          />
+          <View style={styles.scanBadge}>
+            <Text style={styles.scanBadgeText}>
+              Photo {Math.min(done + 1, photos.length)} of {photos.length}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+      <View style={{ gap: 4 }}>
+        <Text style={styles.title} accessibilityLiveRegion="polite">
+          Looking for food…
+        </Text>
+        <Text style={styles.muted}>This usually takes about 10 seconds. You can add more photos while you wait.</Text>
+      </View>
+      <View style={styles.progressTrack}>
+        <Animated.View
+          style={[
+            styles.progressBar,
+            { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['8%', '92%'] }) },
+          ]}
+        />
+      </View>
+      <View style={styles.chips}>
+        {[84, 64, 96, 120, 80, 92, 60].map((w, i) => (
+          <View key={i} style={[styles.skeleton, { width: w }]} />
+        ))}
       </View>
     </View>
   );
 }
 
 function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const { photos, ingredients, removePhoto } = useStore();
   const count = ingredients.length;
   return (
@@ -171,7 +312,12 @@ function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void })
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {photos.map((photo, i) => (
           <View key={photo.id}>
-            <Image source={{ uri: photo.uri }} style={styles.thumb} contentFit="cover" accessibilityLabel={`Photo ${i + 1}`} />
+            <Image
+              source={{ uri: photo.uri }}
+              style={styles.thumb}
+              contentFit="cover"
+              accessibilityLabel={`Photo ${i + 1}`}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Remove photo ${i + 1}`}
@@ -189,7 +335,11 @@ function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void })
           onPress={onAdd}
           style={({ pressed }) => [styles.thumb, styles.addThumb, pressed && ui.pressed]}
         >
-          {scanning ? <ActivityIndicator color={colors.accent} /> : <Feather name="plus" size={26} color={colors.accent} />}
+          {scanning ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : (
+            <Feather name="plus" size={26} color={colors.accent} />
+          )}
           <Text style={styles.addThumbText}>Add photo</Text>
         </Pressable>
       </ScrollView>
@@ -197,8 +347,49 @@ function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void })
   );
 }
 
+/** The food to eat first. Recipes that use it are shown first. */
+function UseItUp() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const { ingredients, toggleUseSoon } = useStore();
+  const soon = soonItems(ingredients);
+  if (soon.length === 0) return null;
+  return (
+    <View style={styles.soonCard}>
+      <View style={ui.row}>
+        <Feather name="clock" size={18} color={colors.soonText} />
+        <Text style={styles.soonTitle} accessibilityRole="header">
+          Use it up first
+        </Text>
+      </View>
+      <Text style={styles.soonHint}>Recipes that use these come first.</Text>
+      {soon.map((item) => (
+        <View key={item.id} style={styles.soonItem}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.soonName}>{item.name}</Text>
+            {item.useSoonNote ? <Text style={styles.soonNote}>{item.useSoonNote}</Text> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name} is fine, stop marking it use soon`}
+            onPress={() => toggleUseSoon(item.id)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.soonClear, pressed && ui.pressed]}
+          >
+            <Text style={styles.soonClearText}>It’s fine</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function IngredientList() {
-  const { ingredients, removeIngredient, addIngredient } = useStore();
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const { ingredients, removeIngredient, addIngredient, toggleUseSoon } = useStore();
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -219,7 +410,10 @@ function IngredientList() {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={styles.sectionLabel}>Ingredients</Text>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.sectionLabel}>Ingredients</Text>
+        <Text style={[styles.muted, { fontSize: 13 }]}>Tap an item to mark it to use soon.</Text>
+      </View>
 
       {ingredients.length > 6 ? (
         <View style={styles.search}>
@@ -239,7 +433,11 @@ function IngredientList() {
 
       {present.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Pill label={`All ${ingredients.length}`} selected={activeFilter === 'All'} onPress={() => setFilter('All')} />
+          <Pill
+            label={`All ${ingredients.length}`}
+            selected={activeFilter === 'All'}
+            onPress={() => setFilter('All')}
+          />
           {present.map((c) => (
             <Pill
               key={c}
@@ -253,204 +451,321 @@ function IngredientList() {
 
       {groups.map((group) => (
         <View key={group.category} style={{ gap: 8 }}>
-          {activeFilter === 'All' && present.length > 1 ? <Text style={styles.groupLabel}>{group.category}</Text> : null}
+          {activeFilter === 'All' && present.length > 1 ? (
+            <Text style={styles.groupLabel}>{group.category}</Text>
+          ) : null}
           <View style={styles.chips}>
             {group.items.map((item) => (
-              <IngredientChip key={item.id} item={item} onRemove={() => removeIngredient(item.id)} />
+              <IngredientChip
+                key={item.id}
+                item={item}
+                onToggleSoon={() => toggleUseSoon(item.id)}
+                onRemove={() => removeIngredient(item.id)}
+              />
             ))}
           </View>
         </View>
       ))}
       {search && groups.length === 0 ? <Text style={styles.muted}>Nothing matches {search}.</Text> : null}
 
-      {adding ? (
-        <AddIngredient
-          initialCategory={activeFilter === 'All' ? 'Other' : activeFilter}
-          onAdd={(name, category) => {
-            addIngredient(name, category);
-            setAdding(false);
-          }}
-          onCancel={() => setAdding(false)}
-        />
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setAdding(true)}
-          style={({ pressed }) => [styles.addChip, pressed && ui.pressed]}
-        >
-          <Feather name="plus" size={16} color={colors.accent} />
-          <Text style={styles.addChipText}>Add item</Text>
-        </Pressable>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setAdding(true)}
+        style={({ pressed }) => [styles.addChip, pressed && ui.pressed]}
+      >
+        <Feather name="plus" size={16} color={colors.accent} />
+        <Text style={styles.addChipText}>Add item</Text>
+      </Pressable>
+      <AddItemSheet
+        visible={adding}
+        fallbackCategory={activeFilter === 'All' ? undefined : activeFilter}
+        onAdd={(name, category) => {
+          addIngredient(name, category);
+          setAdding(false);
+        }}
+        onClose={() => setAdding(false)}
+      />
     </View>
   );
 }
 
 function IconButtonSmall({ icon, label, onPress }: { icon: 'x'; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={styles.chipX}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={10}
+      style={styles.chipX}
+    >
       <Feather name={icon} size={14} color={colors.textMuted} />
     </Pressable>
   );
 }
 
-function IngredientChip({ item, onRemove }: { item: Ingredient; onRemove: () => void }) {
+function IngredientChip({
+  item,
+  onToggleSoon,
+  onRemove,
+}: {
+  item: Ingredient;
+  onToggleSoon: () => void;
+  onRemove: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipText}>{item.name}</Text>
+    <View style={[styles.chip, item.unsure && styles.chipUnsure, item.useSoon && styles.chipSoon]}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={`${item.name}${item.unsure ? ', not sure, see Quick check' : ''}, use soon`}
+        accessibilityState={{ checked: !!item.useSoon }}
+        onPress={onToggleSoon}
+        style={({ pressed }) => [styles.chipMain, pressed && ui.pressed]}
+      >
+        {item.useSoon ? <Feather name="clock" size={15} color={colors.soonText} /> : null}
+        {item.unsure ? <Feather name="help-circle" size={15} color={colors.accent} /> : null}
+        <Text style={[styles.chipText, item.useSoon && { color: colors.soonText }]}>{item.name}</Text>
+      </Pressable>
       <IconButtonSmall icon="x" label={`Remove ${item.name}`} onPress={onRemove} />
     </View>
   );
 }
 
-function AddIngredient({
-  initialCategory,
+function AddItemSheet({
+  visible,
+  fallbackCategory,
   onAdd,
-  onCancel,
+  onClose,
 }: {
-  initialCategory: Category;
+  visible: boolean;
+  fallbackCategory?: Category;
   onAdd: (name: string, category: Category) => void;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<Category>(initialCategory);
+  // null means "use the guess"; set when the user taps a type.
+  const [picked, setPicked] = useState<Category | null>(null);
+  const guess = guessCategory(name) ?? fallbackCategory ?? 'Other';
+  const category = picked ?? guess;
+  const trimmed = name.trim();
+
+  function close() {
+    setName('');
+    setPicked(null);
+    onClose();
+  }
+
+  function add() {
+    if (!trimmed) return;
+    onAdd(trimmed, category);
+    setName('');
+    setPicked(null);
+  }
+
   return (
-    <View style={[ui.card, { padding: 14, gap: 12 }]}>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="e.g. Feta"
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Ingredient name"
-        autoFocus
-        style={styles.addInput}
-        returnKeyType="done"
-        onSubmitEditing={() => name.trim() && onAdd(name, category)}
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {CATEGORIES.map((c) => (
-          <Pill key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
-        ))}
-      </ScrollView>
-      <View style={[ui.row, { justifyContent: 'flex-end', gap: 16 }]}>
-        <Pressable accessibilityRole="button" onPress={onCancel} style={{ padding: 10 }}>
-          <Text style={styles.muted}>Cancel</Text>
-        </Pressable>
-        <PrimaryButton
-          title="Add"
-          onPress={() => onAdd(name, category)}
-          disabled={!name.trim()}
-          style={{ height: 44, borderRadius: 22 }}
-        />
-      </View>
-    </View>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" onPress={close} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={styles.sheetHandle} />
+          <View style={[ui.row, { justifyContent: 'space-between' }]}>
+            <Text style={styles.title} accessibilityRole="header">
+              Add an item
+            </Text>
+            <IconButton icon="x" label="Close" onPress={close} />
+          </View>
+          <Text style={styles.fieldLabel}>What is it?</Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Feta"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="What is it?"
+            autoFocus
+            style={styles.addInput}
+            returnKeyType="done"
+            onSubmitEditing={add}
+          />
+          <Text style={styles.fieldLabel}>Type</Text>
+          <View style={styles.chips}>
+            {CATEGORIES.map((c) => (
+              <Pill key={c} label={c} selected={c === category} onPress={() => setPicked(c)} />
+            ))}
+          </View>
+          {trimmed && !picked ? (
+            <Text style={[styles.muted, { fontSize: 13 }]}>
+              We guessed the type from the name. Tap another to change it.
+            </Text>
+          ) : null}
+          <PrimaryButton title={trimmed ? `Add ${trimmed}` : 'Add'} onPress={add} disabled={!trimmed} />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  content: { paddingTop: 18, paddingBottom: 24, gap: 20 },
-  footer: { gap: 10, paddingTop: 10, backgroundColor: colors.background },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
-  sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
-  groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
-  empty: { padding: 24, alignItems: 'center', gap: 10 },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  thumb: { width: 78, height: 96, borderRadius: 16, backgroundColor: colors.surfaceMuted },
-  thumbRemove: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addThumb: {
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  addThumbText: { fontSize: 12, fontWeight: '700', color: colors.accent },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 48,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-  },
-  searchInput: { flex: 1, fontSize: 16, color: colors.text },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    paddingLeft: 16,
-    paddingRight: 6,
-  },
-  chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
-  chipX: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.accentBorder,
-    paddingHorizontal: 16,
-  },
-  addChipText: { fontSize: 15, fontWeight: '700', color: colors.accent },
-  addInput: {
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: { backgroundColor: colors.accent },
-  error: { backgroundColor: colors.warnBg, borderRadius: 16, padding: 14, gap: 6 },
-  errorText: { color: colors.warnText, fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 4 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    topButtons: { flexDirection: 'row', gap: 8 },
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    content: { paddingTop: 18, paddingBottom: 24, gap: 20 },
+    footer: { gap: 10, paddingTop: 10, backgroundColor: colors.background },
+    title: { fontSize: 22, fontWeight: '800', color: colors.text },
+    muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
+    sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
+    groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
+    brand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      marginTop: 4,
+      marginBottom: 12,
+    },
+    brandLogo: { width: 68, height: 68, borderRadius: 19 },
+    brandName: { fontSize: 38, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
+    welcomeArt: { width: '100%', height: 260 },
+    headline: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: colors.text },
+    scanPhoto: { width: '100%', height: 260, borderRadius: 24, backgroundColor: colors.surfaceMuted },
+    scanBadge: {
+      position: 'absolute',
+      left: 12,
+      bottom: 12,
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    scanBadgeText: { fontSize: 13, fontWeight: '800', color: colors.text },
+    progressTrack: { height: 10, borderRadius: 5, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
+    progressBar: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
+    skeleton: { height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+    sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      gap: 12,
+    },
+    sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.accentBorder },
+    fieldLabel: { fontSize: 14, fontWeight: '800', color: colors.textMuted },
+    thumb: { width: 78, height: 96, borderRadius: 16, backgroundColor: colors.surfaceMuted },
+    thumbRemove: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addThumb: {
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: colors.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    addThumbText: { fontSize: 12, fontWeight: '700', color: colors.accent },
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 48,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+    },
+    searchInput: { flex: 1, fontSize: 16, color: colors.text },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      height: 44,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      paddingRight: 6,
+    },
+    chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
+    chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
+    chipUnsure: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentBorder },
+    chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
+    soonCard: {
+      backgroundColor: colors.soonBg,
+      borderRadius: radius.card,
+      borderWidth: 1.5,
+      borderColor: colors.soonBorder,
+      padding: 16,
+      gap: 10,
+    },
+    soonTitle: { fontSize: 17, fontWeight: '800', color: colors.soonText },
+    soonHint: { fontSize: 14, color: colors.soonText, marginTop: -4 },
+    soonItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      paddingVertical: 10,
+      paddingLeft: 14,
+      paddingRight: 8,
+    },
+    soonName: { fontSize: 15, fontWeight: '800', color: colors.text },
+    soonNote: { fontSize: 13, color: colors.textMuted, marginTop: 1 },
+    soonClear: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
+    },
+    soonClearText: { fontSize: 13, fontWeight: '800', color: colors.accent },
+    chipX: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addChip: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 44,
+      borderRadius: radius.pill,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: colors.accentBorder,
+      paddingHorizontal: 16,
+    },
+    addChipText: { fontSize: 15, fontWeight: '700', color: colors.accent },
+    addInput: {
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: colors.background,
+      paddingHorizontal: 14,
+      fontSize: 16,
+      color: colors.text,
+    },
+    error: { backgroundColor: colors.warnBg, borderRadius: 16, padding: 14, gap: 6 },
+    errorText: { color: colors.warnText, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+    link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 4 },
+  }),
+);
