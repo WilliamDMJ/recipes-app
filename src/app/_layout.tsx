@@ -5,21 +5,32 @@ import { FavoritesProvider } from '../lib/favorites';
 import { ShoppingListProvider } from '../lib/shoppingListStore';
 import { StoreProvider } from '../lib/store';
 import { TastesProvider } from '../lib/tastesStore';
-import { colors } from '../theme';
+import { ThemeProvider, useTheme } from '../theme';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <TastesProvider>
-        <StoreProvider>
-          <FavoritesProvider>
-            <ShoppingListProvider>
-              <StatusBar style="dark" />
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
-            </ShoppingListProvider>
-          </FavoritesProvider>
-        </StoreProvider>
-      </TastesProvider>
+      <ThemeProvider>
+        <TastesProvider>
+          <StoreProvider>
+            <FavoritesProvider>
+              <ShoppingListProvider>
+                <Screens />
+              </ShoppingListProvider>
+            </FavoritesProvider>
+          </StoreProvider>
+        </TastesProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+function Screens() {
+  const { colors, scheme } = useTheme();
+  return (
+    <>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+    </>
   );
 }

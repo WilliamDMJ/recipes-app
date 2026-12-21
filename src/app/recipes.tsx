@@ -5,13 +5,13 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { ShoppingListButton } from '../components/ShoppingListButton';
-import { Header, IconButton, Pill, styles as ui } from '../components/ui';
+import { Header, IconButton, Pill, useUiStyles } from '../components/ui';
 import { useStore } from '../lib/store';
 import { applyTastes, isFavouriteCuisine } from '../lib/tastes';
 import { useTastes } from '../lib/tastesStore';
 import type { Suggestion } from '../lib/types';
 import { listNames } from '../lib/useItUp';
-import { colors } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 
 const FILTERS = ['All', 'Uses up food', 'Under 30 min', 'Nothing missing'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -24,6 +24,7 @@ function matches(s: Suggestion, filter: Filter) {
 }
 
 export default function RecipesScreen() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { suggestions } = useStore();
   const { tastes } = useTastes();
@@ -76,6 +77,9 @@ export default function RecipesScreen() {
 }
 
 function RecipeCard({ suggestion: s, favourite }: { suggestion: Suggestion; favourite: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const badge =
     s.missing.length === 0
       ? 'You have everything'
@@ -122,48 +126,50 @@ function RecipeCard({ suggestion: s, favourite }: { suggestion: Suggestion; favo
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  card: { overflow: 'hidden' },
-  image: { width: '100%', height: 190, backgroundColor: colors.surfaceMuted },
-  badge: {
-    position: 'absolute',
-    left: 12,
-    top: 12,
-    right: 12,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-  },
-  badgeText: {
-    backgroundColor: colors.surface,
-    color: colors.accentDark,
-    fontSize: 13,
-    fontWeight: '800',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  body: { padding: 16, gap: 4 },
-  name: { fontSize: 18, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 14, color: colors.textMuted },
-  why: { fontSize: 14, color: colors.text, marginTop: 4, lineHeight: 20 },
-  usesUp: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    backgroundColor: colors.soonBg,
-    borderRadius: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  usesUpText: { fontSize: 13, fontWeight: '800', color: colors.soonText },
-  favourite: { color: colors.accent, fontWeight: '800' },
-  hiddenNote: { backgroundColor: colors.surfaceMuted, borderRadius: 14, padding: 12 },
-  hiddenText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  hiddenLink: { color: colors.accent, fontWeight: '800' },
-  empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    card: { overflow: 'hidden' },
+    image: { width: '100%', height: 190, backgroundColor: colors.surfaceMuted },
+    badge: {
+      position: 'absolute',
+      left: 12,
+      top: 12,
+      right: 12,
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+    },
+    badgeText: {
+      backgroundColor: colors.surface,
+      color: colors.accentDark,
+      fontSize: 13,
+      fontWeight: '800',
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      overflow: 'hidden',
+    },
+    body: { padding: 16, gap: 4 },
+    name: { fontSize: 18, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 14, color: colors.textMuted },
+    why: { fontSize: 14, color: colors.text, marginTop: 4, lineHeight: 20 },
+    usesUp: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+      marginTop: 8,
+      backgroundColor: colors.soonBg,
+      borderRadius: 12,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+    },
+    usesUpText: { fontSize: 13, fontWeight: '800', color: colors.soonText },
+    favourite: { color: colors.accent, fontWeight: '800' },
+    hiddenNote: { backgroundColor: colors.surfaceMuted, borderRadius: 14, padding: 12 },
+    hiddenText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    hiddenLink: { color: colors.accent, fontWeight: '800' },
+    empty: { fontSize: 15, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
+  }),
+);

@@ -2,14 +2,23 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
+import { Header, IconButton, Pill, PrimaryButton, useUiStyles } from '../components/ui';
 import { getApiKey, setApiKey } from '../lib/apiKey';
 import { useStore } from '../lib/store';
 import { describeTastes } from '../lib/tastes';
 import { useTastes } from '../lib/tastesStore';
-import { colors } from '../theme';
+import { makeStyles, useTheme, type ThemeMode } from '../theme';
+
+const THEMES: { mode: ThemeMode; label: string }[] = [
+  { mode: 'system', label: 'Automatic' },
+  { mode: 'light', label: 'Light' },
+  { mode: 'dark', label: 'Dark' },
+];
 
 export default function SettingsScreen() {
+  const { colors, mode, setMode } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const [key, setKey] = useState('');
   const [saved, setSaved] = useState(false);
@@ -87,8 +96,18 @@ export default function SettingsScreen() {
               onValueChange={setAssumeStaples}
               accessibilityLabel="Assume basics at home"
               trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
-              thumbColor="#FFFFFF"
+              thumbColor={colors.onAccent}
             />
+          </View>
+        </View>
+
+        <View style={[ui.card, styles.card]}>
+          <Text style={styles.label}>Appearance</Text>
+          <Text style={styles.help}>Automatic follows your phone’s light or dark setting.</Text>
+          <View style={styles.pills} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
+            {THEMES.map((t) => (
+              <Pill key={t.mode} label={t.label} selected={mode === t.mode} onPress={() => setMode(t.mode)} />
+            ))}
           </View>
         </View>
 
@@ -116,21 +135,32 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, gap: 16 },
-  card: { padding: 18, gap: 10 },
-  label: { fontSize: 16, fontWeight: '800', color: colors.text },
-  help: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  input: {
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-  link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 8 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  toggleTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  linkRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: 20, gap: 16 },
+    card: { padding: 18, gap: 10 },
+    label: { fontSize: 16, fontWeight: '800', color: colors.text },
+    help: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    input: {
+      height: 50,
+      borderRadius: 14,
+      backgroundColor: colors.background,
+      paddingHorizontal: 14,
+      fontSize: 16,
+      color: colors.text,
+    },
+    link: { color: colors.accent, fontWeight: '800', fontSize: 14, paddingVertical: 8 },
+    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+    toggleTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+    pills: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      alignSelf: 'flex-start',
+      padding: 4,
+      borderRadius: 24,
+      backgroundColor: colors.background,
+    },
+    linkRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  }),
+);

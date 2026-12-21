@@ -3,19 +3,23 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
+import { Header, IconButton, PrimaryButton, useUiStyles } from '../components/ui';
 import { ALLERGIES, COMMON_DISLIKES, CUISINES, DIETS, type Tastes } from '../lib/tastes';
 import { useTastes } from '../lib/tastesStore';
-import { colors } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 
 /** Diet, allergies, dislikes and favourite cuisines. Shown on first launch, and from Settings. */
 export default function TastesScreen() {
+  const styles = useStyles();
   // Wait for the saved tastes, so the form starts from them.
   const { loaded } = useTastes();
   return loaded ? <TastesForm /> : <View style={styles.screen} />;
 }
 
 function TastesForm() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const { setup } = useLocalSearchParams<{ setup?: string }>();
   const firstLaunch = setup === '1';
@@ -35,7 +39,9 @@ function TastesForm() {
     const trimmed = name.trim();
     if (!trimmed) return;
     setDraft((d) =>
-      d.dislikes.some((x) => x.toLowerCase() === trimmed.toLowerCase()) ? d : { ...d, dislikes: [...d.dislikes, trimmed] },
+      d.dislikes.some((x) => x.toLowerCase() === trimmed.toLowerCase())
+        ? d
+        : { ...d, dislikes: [...d.dislikes, trimmed] },
     );
     setDislikeText('');
   }
@@ -83,8 +89,8 @@ function TastesForm() {
           <View style={{ gap: 6 }}>
             <Text style={styles.title}>Tell us what you like</Text>
             <Text style={styles.help}>
-              We’ll hide recipes that don’t suit you and show your favourites first. You can change this any time
-              in Settings.
+              We’ll hide recipes that don’t suit you and show your favourites first. You can change this any time in
+              Settings.
             </Text>
           </View>
         ) : null}
@@ -102,8 +108,8 @@ function TastesForm() {
           <View style={styles.note}>
             <Feather name="alert-circle" size={16} color={colors.warnText} />
             <Text style={styles.noteText}>
-              We check the recipe’s ingredient list, which can miss things. Always check labels before cooking for
-              an allergy.
+              We check the recipe’s ingredient list, which can miss things. Always check labels before cooking for an
+              allergy.
             </Text>
           </View>
         </Section>
@@ -118,7 +124,7 @@ function TastesForm() {
               style={({ pressed }) => [styles.chosen, pressed && ui.pressed]}
             >
               <Text style={styles.chosenText}>{d}</Text>
-              <Feather name="x" size={16} color="#FFFFFF" />
+              <Feather name="x" size={16} color={colors.onAccent} />
             </Pressable>
           ))}
           <View style={styles.inputRow}>
@@ -154,6 +160,8 @@ function TastesForm() {
 
 /** A pill that shows up on a white card: light green when off, filled green when on. */
 function Choice({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const ui = useUiStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -167,6 +175,8 @@ function Choice({ label, selected, onPress }: { label: string; selected?: boolea
 }
 
 function Section({ title, help, children }: { title: string; help: string; children: ReactNode }) {
+  const styles = useStyles();
+  const ui = useUiStyles();
   return (
     <View style={[ui.card, styles.card]}>
       <View style={{ gap: 2 }}>
@@ -180,52 +190,54 @@ function Section({ title, help, children }: { title: string; help: string; child
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  card: { padding: 18, gap: 12 },
-  label: { fontSize: 16, fontWeight: '800', color: colors.text },
-  help: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  skip: { color: colors.accent, fontWeight: '800', fontSize: 16, paddingVertical: 10 },
-  note: {
-    flexDirection: 'row',
-    gap: 8,
-    backgroundColor: colors.warnBg,
-    borderRadius: 14,
-    padding: 12,
-    width: '100%',
-    marginTop: 4,
-  },
-  noteText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.warnText },
-  choice: {
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  choiceText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  chosen: {
-    height: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: colors.accent,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chosenText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
-  input: {
-    flex: 1,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: colors.text,
-  },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    title: { fontSize: 24, fontWeight: '800', color: colors.text },
+    card: { padding: 18, gap: 12 },
+    label: { fontSize: 16, fontWeight: '800', color: colors.text },
+    help: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    skip: { color: colors.accent, fontWeight: '800', fontSize: 16, paddingVertical: 10 },
+    note: {
+      flexDirection: 'row',
+      gap: 8,
+      backgroundColor: colors.warnBg,
+      borderRadius: 14,
+      padding: 12,
+      width: '100%',
+      marginTop: 4,
+    },
+    noteText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.warnText },
+    choice: {
+      height: 40,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    choiceText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    chosen: {
+      height: 40,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      backgroundColor: colors.accent,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    chosenText: { fontSize: 14, fontWeight: '700', color: colors.onAccent },
+    inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
+    input: {
+      flex: 1,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: colors.background,
+      paddingHorizontal: 14,
+      fontSize: 16,
+      color: colors.text,
+    },
+  }),
+);

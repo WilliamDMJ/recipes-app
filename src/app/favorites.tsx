@@ -4,18 +4,22 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoriteButton } from '../components/FavoriteButton';
-import { Header, IconButton, styles as ui } from '../components/ui';
+import { Header, IconButton, useUiStyles } from '../components/ui';
 import { useFavorites, type Favorite } from '../lib/favorites';
-import { colors } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 
 export default function FavoritesScreen() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { favorites } = useFavorites();
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <View style={styles.pad}>
-        <Header title="Favorites" left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />} />
+        <Header
+          title="Favorites"
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => router.back()} />}
+        />
       </View>
       <FlatList
         data={favorites}
@@ -29,6 +33,8 @@ export default function FavoritesScreen() {
 }
 
 function FavoriteRow({ favorite: f }: { favorite: Favorite }) {
+  const styles = useStyles();
+  const ui = useUiStyles();
   const { removeFavorite } = useFavorites();
   return (
     <View style={[ui.card, styles.row]}>
@@ -61,6 +67,8 @@ function FavoriteRow({ favorite: f }: { favorite: Favorite }) {
 }
 
 function Empty() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.empty}>
       <Feather name="heart" size={36} color={colors.accentBorder} />
@@ -70,15 +78,17 @@ function Empty() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14 },
-  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  thumb: { width: 84, height: 84, borderRadius: 16, backgroundColor: colors.surfaceMuted },
-  name: { fontSize: 16, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 14, color: colors.textMuted },
-  empty: { alignItems: 'center', gap: 8, marginTop: 60, paddingHorizontal: 20 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  emptyText: { fontSize: 15, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14 },
+    open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+    thumb: { width: 84, height: 84, borderRadius: 16, backgroundColor: colors.surfaceMuted },
+    name: { fontSize: 16, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 14, color: colors.textMuted },
+    empty: { alignItems: 'center', gap: 8, marginTop: 60, paddingHorizontal: 20 },
+    emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+    emptyText: { fontSize: 15, color: colors.textMuted, textAlign: 'center', lineHeight: 22 },
+  }),
+);

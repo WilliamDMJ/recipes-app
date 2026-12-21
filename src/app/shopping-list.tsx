@@ -4,13 +4,16 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
+import { Header, IconButton, PrimaryButton, useUiStyles } from '../components/ui';
 import { foodIcon, tint } from '../lib/foodIcon';
 import { amounts, groupByCategory, toText, type ShoppingItem } from '../lib/shoppingList';
 import { useShoppingList } from '../lib/shoppingListStore';
-import { colors } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 
 export default function ShoppingListScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const { items, addItem, toggle, remove, clearChecked } = useShoppingList();
   const [draft, setDraft] = useState('');
@@ -108,6 +111,8 @@ function Row({
   onToggle: () => void;
   onRemove: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const amount = amounts(item);
   const icon = foodIcon(item.name, item.category);
   const forRecipes = item.uses.map((u) => u.recipeName).join(', ');
@@ -121,7 +126,7 @@ function Row({
         style={styles.rowMain}
       >
         <View style={[styles.check, item.checked && styles.checkOn]}>
-          {item.checked ? <Feather name="check" size={16} color="#FFFFFF" /> : null}
+          {item.checked ? <Feather name="check" size={16} color={colors.onAccent} /> : null}
         </View>
         <View style={[styles.food, { backgroundColor: tint(icon.color) }, item.checked && { opacity: 0.5 }]}>
           <MaterialCommunityIcons
@@ -151,47 +156,49 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  pad: { paddingHorizontal: 20 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: {
-    flex: 1,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 18,
-    fontSize: 16,
-    color: colors.text,
-  },
-  empty: { padding: 24, alignItems: 'center', gap: 8 },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 14, color: colors.textMuted, textAlign: 'left', lineHeight: 20 },
-  section: { fontSize: 15, fontWeight: '800', color: colors.text },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
-  check: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: colors.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  food: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  nameDone: { color: colors.textMuted, textDecorationLine: 'line-through' },
-  amount: { fontSize: 14, fontWeight: '400', color: colors.textMuted },
-  forText: { fontSize: 13, color: colors.textMuted },
-  footer: { paddingTop: 12 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    pad: { paddingHorizontal: 20 },
+    addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    input: {
+      flex: 1,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 18,
+      fontSize: 16,
+      color: colors.text,
+    },
+    empty: { padding: 24, alignItems: 'center', gap: 8 },
+    emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+    muted: { fontSize: 14, color: colors.textMuted, textAlign: 'left', lineHeight: 20 },
+    section: { fontSize: 15, fontWeight: '800', color: colors.text },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
+    divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
+    check: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: colors.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    food: {
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    name: { fontSize: 16, fontWeight: '700', color: colors.text },
+    nameDone: { color: colors.textMuted, textDecorationLine: 'line-through' },
+    amount: { fontSize: 14, fontWeight: '400', color: colors.textMuted },
+    forText: { fontSize: 13, color: colors.textMuted },
+    footer: { paddingTop: 12 },
+  }),
+);

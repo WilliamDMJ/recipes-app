@@ -6,14 +6,17 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
-import { IconButton, PrimaryButton, SecondaryButton, Tag, styles as ui } from '../../components/ui';
+import { IconButton, PrimaryButton, SecondaryButton, Tag, useUiStyles } from '../../components/ui';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useFavorites } from '../../lib/favorites';
 import { useStore } from '../../lib/store';
-import { colors } from '../../theme';
+import { makeStyles, useTheme } from '../../theme';
 
 export default function RecipeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { suggestions } = useStore();
@@ -156,6 +159,8 @@ function AddMissingButton({ toAdd, onAdd }: { toAdd: number; onAdd: () => void }
 }
 
 function LinkRow({ icon, label, url }: { icon: 'play-circle' | 'external-link'; label: string; url: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable accessibilityRole="link" onPress={() => Linking.openURL(url)} style={styles.linkRow}>
       <Feather name={icon} size={18} color={colors.accent} />
@@ -164,38 +169,40 @@ function LinkRow({ icon, label, url }: { icon: 'play-circle' | 'external-link'; 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
-  heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
-  sheet: {
-    marginTop: -26,
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    gap: 20,
-  },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 14, color: colors.textMuted },
-  section: { fontSize: 15, fontWeight: '800', color: colors.text },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  body: { fontSize: 15, lineHeight: 22, color: '#2B3A30' },
-  ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
-  step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  stepNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  stepNumberText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '800' },
-  credit: { fontSize: 12, color: colors.textMuted },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
+    heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
+    sheet: {
+      marginTop: -26,
+      backgroundColor: colors.background,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      paddingHorizontal: 20,
+      paddingTop: 22,
+      gap: 20,
+    },
+    title: { fontSize: 24, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 14, color: colors.textMuted },
+    section: { fontSize: 15, fontWeight: '800', color: colors.text },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    body: { fontSize: 15, lineHeight: 22, color: colors.body },
+    ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+    divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
+    step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+    stepNumber: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    },
+    stepNumberText: { color: colors.onAccent, fontSize: 13, fontWeight: '800' },
+    linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+    link: { color: colors.accent, fontSize: 15, fontWeight: '800' },
+    credit: { fontSize: 12, color: colors.textMuted },
+  }),
+);

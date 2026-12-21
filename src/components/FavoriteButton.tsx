@@ -1,13 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { colors } from '../theme';
-import { styles as ui } from './ui';
+import { makeStyles, useTheme } from '../theme';
+import { useUiStyles } from './ui';
 
 const useNativeDriver = Platform.OS !== 'web';
 
 /** Round heart button; filled when the recipe is saved. Saving pops the heart with a burst ring. */
 export function FavoriteButton({ saved, name, onPress }: { saved: boolean; name: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const ui = useUiStyles();
   const [scale] = useState(() => new Animated.Value(1));
   const [burst] = useState(() => new Animated.Value(1));
 
@@ -63,17 +66,19 @@ export function FavoriteButton({ saved, name, onPress }: { saved: boolean; name:
   );
 }
 
-const styles = StyleSheet.create({
-  ring: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 3,
-    borderColor: colors.favorite,
-  },
-  // Ionicons' heart sits a little high; nudge it to look centred.
-  icon: { marginTop: 2 },
-});
+const useStyles = makeStyles((colors) =>
+  StyleSheet.create({
+    ring: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      borderWidth: 3,
+      borderColor: colors.favorite,
+    },
+    // Ionicons' heart sits a little high; nudge it to look centred.
+    icon: { marginTop: 2 },
+  }),
+);
