@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ShoppingListButton } from '../components/ShoppingListButton';
 import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, styles as ui } from '../components/ui';
 import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
 import { guessCategory } from '../lib/guessCategory';
@@ -98,7 +99,12 @@ export default function FridgeScreen() {
     }
   }
 
-  const settingsButton = <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />;
+  const settingsButton = (
+    <View style={styles.topButtons}>
+      <ShoppingListButton hideWhenEmpty />
+      <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+    </View>
+  );
   const startOver =
     store.photos.length > 0 || store.ingredients.length > 0 ? (
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
@@ -522,6 +528,7 @@ function AddItemSheet({
 }
 
 const styles = StyleSheet.create({
+  topButtons: { flexDirection: 'row', gap: 8 },
   screen: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: 20 },
   content: { paddingTop: 18, paddingBottom: 24, gap: 20 },

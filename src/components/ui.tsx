@@ -116,7 +116,8 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  headerSide: { width: 44 },
+  // Both sides share the spare width, so the title stays centred even with two buttons on one side.
+  headerSide: { flex: 1, minWidth: 44 },
   headerTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
   primary: {
     height: 58,
