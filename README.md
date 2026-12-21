@@ -33,7 +33,7 @@ Each scan and each recipe search is one request to Claude, which costs a few cen
 
 ## Demo mode
 
-`npm run demo` starts the app with sample fridge photos, ingredients and recipes, so you can tap through it without an API key or internet. Press `w` to open it in a browser. A web copy is also on Claude: https://claude.ai/artifact/Df1UhhFZhxumH5Sv8xE38U
+`npm run demo` starts the app with sample fridge photos, ingredients and recipes, so you can tap through it without an API key or internet. Press `w` to open it in a browser. Try it in your browser: https://williamdmj.github.io/recipes-app/ (built from the `gh-pages` branch).
 
 ## How it's built
 
