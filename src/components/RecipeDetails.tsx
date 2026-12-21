@@ -17,7 +17,8 @@ export function RecipeStats({ s, servings }: { s: Suggestion; servings: number }
       ]
     : [{ icon: 'clock', label: 'Total', value: formatMinutes(s.minutes) }];
   tiles.push({ icon: 'users', label: 'Serves', value: String(servings) });
-  if (s.calories) tiles.push({ icon: 'zap', label: 'Per serving', value: `~${s.calories} kcal` });
+  // Calories are a rough estimate; the spoken label says "about".
+  if (s.calories) tiles.push({ icon: 'zap', label: 'Per serving', value: `${s.calories} kcal` });
 
   return (
     <View style={styles.stats}>
@@ -26,7 +27,7 @@ export function RecipeStats({ s, servings }: { s: Suggestion; servings: number }
           key={t.label}
           style={styles.tile}
           accessible
-          accessibilityLabel={`${t.label}: ${t.value.replace('~', 'about ')}`}
+          accessibilityLabel={`${t.label}: ${t.icon === 'zap' ? 'about ' : ''}${t.value}`}
         >
           <StatIcon name={t.icon} />
           <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
