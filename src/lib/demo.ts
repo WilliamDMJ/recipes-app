@@ -4,7 +4,7 @@ import type { Category, Ingredient, Photo, Suggestion } from './types';
 
 /**
  * Demo mode: the app runs with sample fridge photos, ingredients and recipes, and calls no APIs
- * (the dish photos load from TheMealDB's site).
+ * (some sample dish photos load from TheMealDB's site).
  * Turn it on by starting the app with EXPO_PUBLIC_DEMO=1.
  */
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -294,7 +294,7 @@ const RECIPES: DemoRecipe[] = [
 ];
 
 // Staples the "Assume basics at home" setting covers.
-const BASICS = ['garlic', 'onion', 'stock', 'rosemary', 'cumin', 'paprika', 'chilli flakes'];
+const BASICS = ['garlic', 'onion', 'stock', 'rosemary'];
 
 /** Pretends to pick recipes, then returns those that fit what is in the fridge best. */
 export async function demoFindRecipes(fridge: string[], assumeBasics: boolean): Promise<Suggestion[]> {

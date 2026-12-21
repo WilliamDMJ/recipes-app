@@ -11,11 +11,11 @@ import { NoteCard, RecipeStats, ServingsStepper, StepTime } from '../../componen
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
 import { IconButton, PrimaryButton, Tag, useUiStyles } from '../../components/ui';
-import { scaleMeasure, stepMinutes } from '../../lib/recipeDetail';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useFavorites } from '../../lib/favorites';
 import { useStore } from '../../lib/store';
+import { scaleMeasure, stepMinutes } from '../../lib/recipeDetail';
 import { makeStyles, useTheme } from '../../theme';
 
 export default function RecipeScreen() {
