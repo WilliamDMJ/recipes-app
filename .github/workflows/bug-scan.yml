@@ -1,0 +1,65 @@
+# Scans every pull request for bugs with Claude, using the bug-fixer agent's
+# instructions (.claude/agents/bug-fixer.md), and posts what it finds as a
+# comment on the pull request. It only comments: it never pushes code.
+#
+# Needs a repository secret named ANTHROPIC_API_KEY (Settings > Secrets and
+# variables > Actions). Until it exists, the scan is skipped.
+name: Bug scan
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: bug-scan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Skip when no API key is set
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::Bug scan skipped. Add the ANTHROPIC_API_KEY secret to turn it on."
+
+      - uses: actions/checkout@v6
+        if: env.HAS_KEY == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install packages
+        if: env.HAS_KEY == 'true'
+        run: npm ci
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You are the bug-fixer agent. Read .claude/agents/bug-fixer.md and AGENTS.md, then follow
+            the "Scan a change for bugs" steps for pull request #${{ github.event.pull_request.number }}
+            in ${{ github.repository }}. The change is `git diff origin/${{ github.base_ref }}...HEAD`.
+
+            Do not edit files or push. Instead, post ONE comment on the pull request with
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file <file>`, in plain words:
+            the bugs you found (file and line, what goes wrong, how a user would hit it, a suggested fix),
+            the results of npm test, npx tsc --noEmit and npx expo lint, and other bugs you noticed outside
+            the change. If you found no bugs, say so and list what you checked.
+          claude_args: >-
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(npm test),Bash(npx tsc --noEmit),Bash(npx expo lint),Bash(gh pr comment:*),Bash(gh pr view:*),Write"
