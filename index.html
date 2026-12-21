@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>Peekachef</title>
+    <title>Peekachef demo</title>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -21,6 +21,21 @@
         display: flex;
         height: 100%;
         flex: 1;
+      }
+      /* On a computer, show the app in a phone-sized frame. */
+      @media (min-width: 600px) and (min-height: 520px) {
+        html { background: #dfe9e1; }
+        body {
+          max-width: 400px;
+          height: min(860px, calc(100% - 32px));
+          margin: 16px auto;
+          box-sizing: border-box;
+          border: 10px solid #1c2b22;
+          border-radius: 46px;
+          overflow: hidden;
+          box-shadow: 0 20px 60px rgba(28, 43, 34, 0.25);
+          transform: translateZ(0);
+        }
       }
     </style>
   <link rel="icon" href="/recipes-app/favicon.ico"/></head>
