@@ -7,7 +7,7 @@ test('scales amounts to more or fewer servings', () => {
   assert.equal(scaleMeasure('200 g', 1.5), '300 g');
   assert.equal(scaleMeasure('200g', 2), '400g');
   assert.equal(scaleMeasure('1/2 cup', 2), '1 cup');
-  assert.equal(scaleMeasure('1 1/2 cup Beef Stock', 2), '3 cup Beef Stock');
+  assert.equal(scaleMeasure('1 1/2 cup Beef Stock', 2), '3 cups Beef Stock');
   assert.equal(scaleMeasure('3', 0.5), '1½');
   assert.equal(scaleMeasure('½ tsp', 2), '1 tsp');
   assert.equal(scaleMeasure('2-3 cloves', 2), '4-6 cloves');
