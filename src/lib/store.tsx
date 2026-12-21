@@ -1,0 +1,126 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { getApiKey } from './apiKey';
+import { identifyFood, rankRecipes } from './claude';
+import { findCandidateRecipes } from './mealdb';
+import type { Category, Ingredient, Photo, Suggestion } from './types';
+
+export class MissingKeyError extends Error {
+  constructor() {
+    super('Add your Anthropic API key in Settings first.');
+  }
+}
+
+type State = {
+  photos: Photo[];
+  scannedPhotoIds: string[];
+  ingredients: Ingredient[];
+  assumeStaples: boolean;
+  suggestions: Suggestion[];
+};
+
+type Store = State & {
+  addPhotos: (photos: Photo[]) => void;
+  removePhoto: (id: string) => void;
+  /** Finds the food in these photos and adds it to the list. */
+  scanPhotos: (photos: Photo[]) => Promise<void>;
+  addIngredient: (name: string, category: Category) => void;
+  removeIngredient: (id: string) => void;
+  setAssumeStaples: (value: boolean) => void;
+  findRecipes: () => Promise<void>;
+  startOver: () => void;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+let counter = 0;
+const newId = () => `i${Date.now()}-${counter++}`;
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const initial: State = { photos: [], scannedPhotoIds: [], ingredients: [], assumeStaples: true, suggestions: [] };
+
+async function requireKey(): Promise<string> {
+  const key = await getApiKey();
+  if (!key) throw new MissingKeyError();
+  return key;
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>(initial);
+
+  const addPhotos = useCallback((photos: Photo[]) => {
+    setState((s) => ({ ...s, photos: [...s.photos, ...photos] }));
+  }, []);
+
+  const removePhoto = useCallback((id: string) => {
+    setState((s) => ({ ...s, photos: s.photos.filter((p) => p.id !== id) }));
+  }, []);
+
+  const scanPhotos = useCallback(async (toScan: Photo[]) => {
+    if (toScan.length === 0) return;
+    const found = await identifyFood(await requireKey(), toScan);
+    setState((s) => {
+      const merged = [...s.ingredients];
+      for (const item of found) {
+        if (!merged.some((m) => sameName(m.name, item.name))) merged.push({ id: newId(), ...item });
+      }
+      return { ...s, ingredients: merged, scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)] };
+    });
+  }, []);
+
+  const addIngredient = useCallback((name: string, category: Category) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((s) =>
+      s.ingredients.some((i) => sameName(i.name, trimmed))
+        ? s
+        : { ...s, ingredients: [...s.ingredients, { id: newId(), name: trimmed, searchTerm: trimmed, category }] },
+    );
+  }, []);
+
+  const removeIngredient = useCallback((id: string) => {
+    setState((s) => ({ ...s, ingredients: s.ingredients.filter((i) => i.id !== id) }));
+  }, []);
+
+  const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
+
+  const findRecipes = useCallback(async () => {
+    const key = await requireKey();
+    // The most useful ingredients come first (see identifyFood), so search with the top ones.
+    const terms = state.ingredients.slice(0, 12).map((i) => i.searchTerm);
+    const candidates = await findCandidateRecipes(terms);
+    if (candidates.length === 0) throw new Error('No recipes found for these ingredients. Try adding a few more.');
+    const suggestions = await rankRecipes(
+      key,
+      state.ingredients.map((i) => i.name),
+      state.assumeStaples,
+      candidates,
+    );
+    if (suggestions.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
+    setState((s) => ({ ...s, suggestions }));
+  }, [state.ingredients, state.assumeStaples]);
+
+  const startOver = useCallback(() => setState(initial), []);
+
+  const value = useMemo<Store>(
+    () => ({
+      ...state,
+      addPhotos,
+      removePhoto,
+      scanPhotos,
+      addIngredient,
+      removeIngredient,
+      setAssumeStaples,
+      findRecipes,
+      startOver,
+    }),
+    [state, addPhotos, removePhoto, scanPhotos, addIngredient, removeIngredient, setAssumeStaples, findRecipes, startOver],
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useStore(): Store {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStore must be used inside StoreProvider');
+  return store;
+}
