@@ -2,17 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable } from '../../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, PrimaryButton, SecondaryButton, useUiStyles } from '../../components/ui';
 import { findStepTimers, formatClock } from '../../lib/stepTimers';

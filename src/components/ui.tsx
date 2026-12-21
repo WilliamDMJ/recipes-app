@@ -1,6 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable } from './Pressable';
 import { makeStyles, radius, useTheme } from '../theme';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
@@ -117,7 +118,7 @@ export function Tag({ label, tone = 'good', icon }: { label: string; tone?: 'goo
 export const useUiStyles = makeStyles((colors) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    pressed: { opacity: 0.7 },
+    pressed: { opacity: 0.85 },
     iconButton: {
       width: 44,
       height: 44,
