@@ -102,15 +102,12 @@ export default function FridgeScreen() {
       <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
     </View>
   );
-  const startOver =
-    store.photos.length > 0 || store.ingredients.length > 0 ? (
-      <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
-    ) : undefined;
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // Each app start: the welcome animation. On first launch it then asks about diet, allergies
   // and favourite food, the basics at home and the appliances, before anything else.
   if (!introPlayed()) return <Redirect href="/welcome" />;
-  if (!tastes.loaded || !kitchen.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+  if (!tastes.loaded || !kitchen.loaded || !store.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   const setupStep = firstSetupStep(tastes.needsSetup, kitchen.needsSetup);
   if (setupStep) return <Redirect href={setupStep} />;
 
@@ -128,13 +125,13 @@ export default function FridgeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
       <View style={styles.pad}>
-        <Header title="Your fridge" left={startOver} right={settingsButton} />
+        <Header title="Your fridge" right={settingsButton} />
       </View>
       <ScrollView contentContainerStyle={[styles.pad, styles.content]} keyboardShouldPersistTaps="handled">
         {scanning > 0 && store.ingredients.length === 0 ? (
           <Scanning />
         ) : (
-          <PhotoRow scanning={scanning > 0} onAdd={askForPhoto} />
+          <PhotoRow scanning={scanning > 0} onAdd={askForPhoto} onClear={() => setConfirmClear(true)} />
         )}
 
         {error ? (
@@ -160,6 +157,16 @@ export default function FridgeScreen() {
           <SecondaryButton title="Add another photo" icon="plus" onPress={askForPhoto} />
         </View>
       ) : null}
+
+      <ClearAllSheet
+        visible={confirmClear}
+        onClear={() => {
+          setConfirmClear(false);
+          setError(null);
+          store.clearAll();
+        }}
+        onClose={() => setConfirmClear(false)}
+      />
     </View>
   );
 }
@@ -303,20 +310,39 @@ function Scanning() {
   );
 }
 
-function PhotoRow({ scanning, onAdd }: { scanning: boolean; onAdd: () => void }) {
+function PhotoRow({ scanning, onAdd, onClear }: { scanning: boolean; onAdd: () => void; onClear: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const ui = useUiStyles();
-  const { photos, ingredients, removePhoto } = useStore();
+  const { photos, ingredients, removePhoto, restoredAt } = useStore();
   const count = ingredients.length;
+  const photoCount = `${photos.length} photo${photos.length === 1 ? '' : 's'}`;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4 }}>
-        <Text style={styles.title}>
-          {scanning ? 'Looking for food…' : `We found ${count} item${count === 1 ? '' : 's'}`}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { flex: 1 }]}>
+            {scanning
+              ? 'Looking for food…'
+              : restoredAt
+                ? `${count} item${count === 1 ? '' : 's'} in your fridge`
+                : `We found ${count} item${count === 1 ? '' : 's'}`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear all photos and food"
+            onPress={onClear}
+            hitSlop={8}
+            style={({ pressed }) => [styles.clearButton, pressed && ui.pressed]}
+          >
+            <Feather name="trash-2" size={15} color={colors.warnText} />
+            <Text style={styles.clearButtonText}>Clear all</Text>
+          </Pressable>
+        </View>
         <Text style={styles.muted}>
-          From {photos.length} photo{photos.length === 1 ? '' : 's'}. Add more for your freezer or cupboard.
+          {restoredAt
+            ? `Saved from last time (${photoCount}), with anything you cooked taken off. Shopped since? Add a photo.`
+            : `From ${photoCount}. Add more for your freezer or cupboard.`}
         </Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
@@ -545,6 +571,38 @@ function IngredientChip({
   );
 }
 
+/** Asks before "Clear all", since the photos and list are gone for good after it. */
+function ClearAllSheet({ visible, onClear, onClose }: { visible: boolean; onClear: () => void; onClose: () => void }) {
+  const styles = useStyles();
+  const ui = useUiStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetWrap}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Keep everything" onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.title} accessibilityRole="header">
+            Clear your fridge?
+          </Text>
+          <Text style={styles.muted}>
+            This removes all your photos and the food list, so you can start a new scan. Your favourites, shopping
+            list and Cooked before stay.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClear}
+            style={({ pressed }) => [styles.clearConfirm, pressed && ui.pressed]}
+          >
+            <Text style={styles.clearConfirmText}>Clear all</Text>
+          </Pressable>
+          <SecondaryButton title="Keep everything" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 function AddItemSheet({
   visible,
   fallbackCategory,
@@ -631,6 +689,25 @@ const useStyles = makeStyles((colors) =>
     footer: { gap: 10, paddingTop: 10, backgroundColor: colors.background },
     title: { fontSize: 22, fontWeight: '800', color: colors.text },
     muted: { fontSize: 14, color: colors.textMuted, lineHeight: 20 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    clearButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.warnBg,
+    },
+    clearButtonText: { fontSize: 14, fontWeight: '700', color: colors.warnText },
+    clearConfirm: {
+      height: 58,
+      borderRadius: 29,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.alarm,
+    },
+    clearConfirmText: { fontSize: 17, fontWeight: '800', color: colors.onAccent },
     sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
     groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
     brand: {

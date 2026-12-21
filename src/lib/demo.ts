@@ -74,7 +74,8 @@ let photoCounter = 0;
 /** The next sample photo, in order: shelves, door, freezer, then round again. */
 export function nextDemoPhoto(): Photo {
   const i = photoCounter++ % PHOTOS.length;
-  return { id: `demo-${photoCounter}`, uri: uri(PHOTOS[i].image), base64: `demo:${i}` };
+  // The time keeps ids unique after a restart, when photos from the last visit are back.
+  return { id: `demo-${Date.now()}-${photoCounter}`, uri: uri(PHOTOS[i].image), base64: `demo:${i}` };
 }
 
 export function allDemoPhotos(): Photo[] {

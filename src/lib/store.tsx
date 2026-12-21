@@ -1,10 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getApiKey } from './apiKey';
 import { identifyFood, rankRecipes, understandAnswer } from './claude';
 import { putBack, takeOut, usedFromFridge, whatsLeftCanMake } from './cooking';
 import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
+import { clearFridge, keepPhoto, loadFridge, saveFridge } from './fridgeStorage';
 import { guessCategory } from './guessCategory';
 import { loadRecipes, searchRecipeIds } from './mealdb';
+import { restoredPhotos, toSaved } from './savedFridge';
 import { hasUnseen, nextUnseen, RECIPES_PER_BATCH } from './recipeBatches';
 import { dropBasicsFromMissing, fitsAppliances } from './kitchen';
 import { useKitchen } from './kitchenStore';
@@ -32,6 +34,8 @@ type State = {
   moreRecipes: boolean;
   /** The recipe the person selected to cook, and what it took out of the fridge list. */
   cooking: Cooking | null;
+  /** When the fridge was last saved, if it came back from the last visit (null for a new scan). */
+  restoredAt: number | null;
 };
 
 export type Cooking = {
@@ -45,6 +49,8 @@ export type Cooking = {
 };
 
 type Store = State & {
+  /** False until the fridge from the last visit has been read. */
+  loaded: boolean;
   addPhotos: (photos: Photo[]) => void;
   removePhoto: (id: string) => void;
   /** Finds the food in these photos and adds it to the list. */
@@ -73,7 +79,8 @@ type Store = State & {
   putBackUsed: (id: string) => void;
   /** Not cooking it after all: the fridge list and recipes go back to how they were. */
   unselectRecipe: () => void;
-  startOver: () => void;
+  /** "Clear all": empties the fridge, here and on the phone, to start a new scan. */
+  clearAll: () => void;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -89,6 +96,7 @@ const initial: State = {
   seenRecipeIds: [],
   moreRecipes: false,
   cooking: null,
+  restoredAt: null,
 };
 
 const recipeId = (s: Suggestion) => s.recipe.id;
@@ -112,8 +120,58 @@ async function requireKey(): Promise<string> {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
+  const [loaded, setLoaded] = useState(false);
   const { tastes } = useTastes();
   const { kitchen } = useKitchen();
+
+  // The fridge from the last visit: its photos and the food list, as the last cook left it.
+  useEffect(() => {
+    let cancelled = false;
+    loadFridge()
+      .then((saved) => {
+        if (cancelled || !saved) return;
+        setState((s) =>
+          // Something was added before loading finished: keep that instead.
+          s.photos.length > 0 || s.ingredients.length > 0
+            ? s
+            : {
+                ...s,
+                photos: restoredPhotos(saved),
+                scannedPhotoIds: saved.photos.map((p) => p.id),
+                ingredients: saved.ingredients,
+                restoredAt: saved.savedAt,
+              },
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Save the fridge whenever it changes. Saves run one after another, so an older one can't win.
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const keptUris = useRef(new Map<string, string>());
+  const { photos, scannedPhotoIds, ingredients } = state;
+  useEffect(() => {
+    if (!loaded) return;
+    saving.current = saving.current.then(async () => {
+      const scanned = photos.filter((p) => scannedPhotoIds.includes(p.id));
+      const kept = await Promise.all(
+        scanned.map(async (p) => {
+          let uri = keptUris.current.get(p.id);
+          if (!uri) {
+            uri = await keepPhoto(p);
+            keptUris.current.set(p.id, uri);
+          }
+          return { ...p, uri };
+        }),
+      );
+      await saveFridge(toSaved(kept, scannedPhotoIds, ingredients, Date.now()));
+    }).catch(() => {});
+  }, [loaded, photos, scannedPhotoIds, ingredients]);
 
   const addPhotos = useCallback((photos: Photo[]) => {
     setState((s) => ({ ...s, photos: [...s.photos, ...photos] }));
@@ -358,11 +416,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const startOver = useCallback(() => setState(initial), []);
+  const clearAll = useCallback(() => {
+    pool.current = { demo: [], ids: [] };
+    keptUris.current.clear();
+    setState(initial);
+    saving.current = saving.current.then(clearFridge).catch(() => {});
+  }, []);
 
   const value = useMemo<Store>(
     () => ({
       ...state,
+      loaded,
       addPhotos,
       removePhoto,
       scanPhotos,
@@ -376,10 +440,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       selectRecipe,
       putBackUsed,
       unselectRecipe,
-      startOver,
+      clearAll,
     }),
     [
       state,
+      loaded,
       addPhotos,
       removePhoto,
       scanPhotos,
@@ -393,7 +458,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       selectRecipe,
       putBackUsed,
       unselectRecipe,
-      startOver,
+      clearAll,
     ],
   );
 
