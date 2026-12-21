@@ -103,9 +103,9 @@ export default function FridgeScreen() {
       <IconButton icon="refresh-ccw" label="Start over" onPress={store.startOver} />
     ) : undefined;
 
-  // First launch: ask about diet, allergies and favourite food before anything else.
+  // First launch: a short welcome, then diet, allergies and favourite food, before anything else.
   if (!tastes.loaded) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
-  if (tastes.needsSetup) return <Redirect href="/tastes?setup=1" />;
+  if (tastes.needsSetup) return <Redirect href="/welcome" />;
 
   if (store.photos.length === 0 && store.ingredients.length === 0) {
     return (
