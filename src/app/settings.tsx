@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, PrimaryButton, styles as ui } from '../components/ui';
 import { getApiKey, setApiKey } from '../lib/apiKey';
 import { useStore } from '../lib/store';
+import { describeTastes } from '../lib/tastes';
+import { useTastes } from '../lib/tastesStore';
 import { colors } from '../theme';
 
 export default function SettingsScreen() {
@@ -12,6 +14,7 @@ export default function SettingsScreen() {
   const [key, setKey] = useState('');
   const [saved, setSaved] = useState(false);
   const { assumeStaples, setAssumeStaples } = useStore();
+  const { tastes } = useTastes();
 
   useEffect(() => {
     getApiKey().then((k) => setKey(k ?? ''));
@@ -56,6 +59,21 @@ export default function SettingsScreen() {
           </Pressable>
           <PrimaryButton title={saved ? 'Saved' : 'Save key'} onPress={save} />
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Your tastes: ${describeTastes(tastes)}. Edit`}
+          onPress={() => router.push('/tastes')}
+          style={({ pressed }) => [ui.card, styles.card, pressed && ui.pressed]}
+        >
+          <View style={styles.linkRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.label}>Your tastes</Text>
+              <Text style={styles.help}>{describeTastes(tastes)}</Text>
+            </View>
+            <Text style={styles.link}>Edit</Text>
+          </View>
+        </Pressable>
 
         <View style={[ui.card, styles.card]}>
           <Text style={styles.label}>Cooking</Text>
