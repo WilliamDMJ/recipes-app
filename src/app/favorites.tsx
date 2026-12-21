@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { ScreenEnter } from '../components/ScreenEnter';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { Header, IconButton, useUiStyles } from '../components/ui';
@@ -17,20 +16,21 @@ export default function FavoritesScreen() {
   const { favorites } = useFavorites();
 
   return (
-    <ScreenEnter>
-      <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.pad}>
-          <Header title="Favorites" left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />} />
-        </View>
-        <FlatList
-          data={favorites}
-          keyExtractor={(f) => f.recipe.id}
-          contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 12 }]}
-          ListEmptyComponent={<Empty />}
-          renderItem={({ item }) => <FavoriteRow favorite={item} />}
+    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
+      <View style={styles.pad}>
+        <Header
+          title="Favorites"
+          left={<IconButton icon="chevron-left" label="Back" onPress={() => goBack()} />}
         />
       </View>
-    </ScreenEnter>
+      <FlatList
+        data={favorites}
+        keyExtractor={(f) => f.recipe.id}
+        contentContainerStyle={[styles.pad, { paddingTop: 16, paddingBottom: insets.bottom + 24, gap: 12 }]}
+        ListEmptyComponent={<Empty />}
+        renderItem={({ item }) => <FavoriteRow favorite={item} />}
+      />
+    </View>
   );
 }
 
