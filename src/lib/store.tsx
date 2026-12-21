@@ -174,7 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [loaded, photos, scannedPhotoIds, ingredients]);
 
   const addPhotos = useCallback((photos: Photo[]) => {
-    setState((s) => ({ ...s, photos: [...s.photos, ...photos] }));
+    setState((s) => ({ ...s, photos: [...s.photos, ...photos], restoredAt: null }));
   }, []);
 
   const removePhoto = useCallback((id: string) => {
@@ -184,11 +184,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const scanPhotos = useCallback(async (toScan: Photo[]) => {
     if (toScan.length === 0) return;
     const found = DEMO ? await demoIdentifyFood(toScan) : await identifyFood(await requireKey(), toScan);
-    setState((s) => ({
-      ...s,
-      ingredients: mergeScanned(s.ingredients, found),
-      scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)],
-    }));
+    setState((s) =>
+      // The photos were removed, or Clear all was tapped, while the scan ran: drop what it found.
+      toScan.some((p) => s.photos.some((q) => q.id === p.id))
+        ? {
+            ...s,
+            ingredients: mergeScanned(s.ingredients, found),
+            scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)],
+          }
+        : s,
+    );
   }, []);
 
   const addIngredient = useCallback((name: string, category: Category) => {
