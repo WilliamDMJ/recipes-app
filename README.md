@@ -1,4 +1,4 @@
-# Pantri (recipes-app)
+# Peekachef (recipes-app)
 
 A phone app (iPhone and Android) that looks at photos of your fridge, lists the food it finds, and suggests meals you can make with it.
 
