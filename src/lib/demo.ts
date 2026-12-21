@@ -2,7 +2,8 @@ import { Asset } from 'expo-asset';
 import type { Category, Ingredient, Photo, Suggestion } from './types';
 
 /**
- * Demo mode: the app runs with sample fridge photos, ingredients and recipes, and makes no network calls.
+ * Demo mode: the app runs with sample fridge photos, ingredients and recipes, and calls no APIs
+ * (some sample dish photos load from TheMealDB's site).
  * Turn it on by starting the app with EXPO_PUBLIC_DEMO=1.
  */
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -240,14 +241,152 @@ const RECIPES: DemoRecipe[] = [
   },
 ];
 
+/**
+ * More sample recipes, so "Show 10 new recipes" has something new to show. The dish photos are
+ * TheMealDB's (loaded from their site, like the real app); names, steps and amounts are our own short versions.
+ */
+type Extra = [
+  id: string,
+  name: string,
+  photo: string,
+  category: string,
+  cuisine: string,
+  minutes: number,
+  difficulty: Suggestion['difficulty'],
+  why: string,
+  ingredients: [name: string, measure: string][],
+  steps: string[],
+];
+
+const MEALDB_PHOTOS = 'https://www.themealdb.com/images/media/meals/';
+
+// One recipe per row, easier to scan than the expanded form.
+// prettier-ignore
+const EXTRAS: Extra[] = [
+  ['52963', 'Shakshuka', 'g373701551450225.jpg', 'Vegetarian', 'Egyptian', 30, 'Easy',
+    'Your eggs and ripe tomatoes in one pan.',
+    [['Eggs', '4'], ['Tomatoes', '6'], ['Feta', '50 g'], ['Onion', '1'], ['Garlic', '2 cloves']],
+    ['Soften the onion and garlic in a little oil.', 'Add the chopped tomatoes and simmer for 10 minutes.', 'Make four dips, crack in the eggs, cover and cook until just set.', 'Crumble over the feta and serve with bread.']],
+  ['52969', 'Chakchouka', 'gpz67p1560458984.jpg', 'Vegetarian', 'Tunisian', 30, 'Easy',
+    'Eggs baked in a quick tomato sauce.',
+    [['Eggs', '3'], ['Tomatoes', '5'], ['Bell pepper', '1'], ['Onion', '1']],
+    ['Fry the onion and sliced pepper until soft.', 'Add the tomatoes and cook down for 10 minutes.', 'Crack in the eggs, cover and cook for 6 minutes.']],
+  ['52896', 'Full English breakfast', 'sqrtwu1511721265.jpg', 'Breakfast', 'British', 25, 'Easy',
+    'Eggs, tomatoes and buttery toast: a proper fry-up.',
+    [['Eggs', '2'], ['Tomatoes', '2'], ['Bread', '2 slices'], ['Butter', '1 tbsp'], ['Sausages', '2'], ['Mushrooms', '4']],
+    ['Fry the sausages for 12 minutes, turning.', 'Add halved tomatoes and mushrooms to the pan.', 'Fry the eggs and toast the bread with butter.']],
+  ['52912', 'Three-cheese soufflés', 'sxwquu1511793428.jpg', 'Vegetarian', 'British', 45, 'Hard',
+    'Light and cheesy, with your eggs, milk and cheddar.',
+    [['Eggs', '4'], ['Milk', '300 ml'], ['Cheddar', '80 g'], ['Butter', '50 g'], ['Spinach', 'a handful'], ['Parmesan', '30 g']],
+    ['Make a thick white sauce with the butter, flour and milk.', 'Stir in the cheeses, wilted spinach and the egg yolks.', 'Fold in stiffly whisked egg whites.', 'Bake in buttered dishes at 200°C for 15 minutes.']],
+  ['52921', 'Provençal omelette cake', 'qwtrtp1511799242.jpg', 'Vegetarian', 'French', 50, 'Medium',
+    'Layers of omelette with spinach, tomato and cheese.',
+    [['Eggs', '8'], ['Spinach', '100 g'], ['Tomatoes', '3'], ['Cheddar', '60 g'], ['Milk', '4 tbsp']],
+    ['Whisk the eggs with the milk and divide into three bowls.', 'Mix spinach into one, chopped tomato into another and cheese into the last.', 'Cook each as a flat omelette and stack them up.', 'Slice into wedges like a cake.']],
+  ['52854', 'Pancakes', 'rwuyqx1511383174.jpg', 'Dessert', 'American', 20, 'Easy',
+    'Uses your eggs, milk and butter. Lemon on top!',
+    [['Eggs', '2'], ['Milk', '300 ml'], ['Butter', 'for frying'], ['Lemon', '1'], ['Flour', '100 g']],
+    ['Whisk the flour, eggs and milk into a smooth batter.', 'Cook thin pancakes in a buttered pan, a minute each side.', 'Serve with lemon juice and sugar.']],
+  ['52792', 'Bread and butter pudding', 'xqwwpy1483908697.jpg', 'Dessert', 'British', 50, 'Easy',
+    'A cosy pudding that uses up bread.',
+    [['Bread', '6 slices'], ['Butter', '50 g'], ['Eggs', '3'], ['Milk', '400 ml'], ['Raisins', '50 g']],
+    ['Butter the bread and layer it in a dish with the raisins.', 'Whisk the eggs, milk and sugar and pour over.', 'Leave for 10 minutes, then bake at 180°C for 35 minutes.']],
+  ['53461', 'Macaroni pie', 'kpiu4t1782242131.jpg', 'Pasta', 'Trinidadian', 45, 'Medium',
+    'Baked macaroni with plenty of cheddar.',
+    [['Macaroni', '250 g'], ['Cheddar', '150 g'], ['Milk', '250 ml'], ['Eggs', '2'], ['Butter', '30 g']],
+    ['Cook the macaroni and drain.', 'Mix with the butter, most of the cheese, the milk and eggs.', 'Top with the rest of the cheese and bake at 180°C for 30 minutes.']],
+  ['52831', 'Chicken karaage', 'tyywsw1505930373.jpg', 'Chicken', 'Japanese', 40, 'Medium',
+    'Crispy chicken thighs with a squeeze of lemon.',
+    [['Chicken thighs', '4'], ['Lemon', '1'], ['Soy sauce', '3 tbsp'], ['Ginger', 'thumb-sized'], ['Garlic', '2 cloves']],
+    ['Cut the chicken into chunks and marinate in soy, ginger and garlic for 20 minutes.', 'Toss in cornflour.', 'Fry in hot oil until golden and cooked through.', 'Serve with lemon wedges.']],
+  ['53011', 'Chicken quinoa Greek salad', 'k29viq1585565980.jpg', 'Chicken', 'Greek', 30, 'Easy',
+    'Chicken, feta, tomatoes and lemon, all from your fridge.',
+    [['Chicken thighs', '2'], ['Feta', '100 g'], ['Tomatoes', '3'], ['Lemon', '1'], ['Quinoa', '150 g'], ['Cucumber', '1/2']],
+    ['Cook the quinoa and let it cool.', 'Grill the chicken and slice it.', 'Toss with chopped tomato, cucumber and feta.', 'Dress with lemon juice and olive oil.']],
+  ['53039', 'Piri-piri chicken and slaw', 'hglsbl1614346998.jpg', 'Chicken', 'Portuguese', 45, 'Medium',
+    'Spicy chicken with a carrot and yogurt slaw.',
+    [['Chicken thighs', '4'], ['Carrots', '2'], ['Lemon', '1'], ['Yogurt', '3 tbsp'], ['Chilli', '1'], ['Cabbage', '1/4']],
+    ['Rub the chicken with chilli, lemon and garlic.', 'Roast at 200°C for 35 minutes.', 'Grate the carrots and cabbage and mix with the yogurt.', 'Serve the chicken on the slaw.']],
+  ['52795', 'Chicken handi', 'wyxwsp1486979827.jpg', 'Chicken', 'Indian', 50, 'Medium',
+    'A creamy curry with your chicken, tomatoes and yogurt.',
+    [['Chicken thighs', '4'], ['Tomatoes', '3'], ['Yogurt', '100 g'], ['Onion', '1'], ['Garlic', '3 cloves'], ['Garam masala', '2 tsp']],
+    ['Fry the onion, garlic and spices.', 'Add the chicken and brown it.', 'Add the tomatoes and simmer for 20 minutes.', 'Stir in the yogurt off the heat.']],
+  ['52940', 'Brown stew chicken', 'sypxpx1515365095.jpg', 'Chicken', 'Jamaican', 60, 'Medium',
+    'Slow-cooked chicken with carrots and tomato.',
+    [['Chicken thighs', '6'], ['Carrots', '2'], ['Tomatoes', '2'], ['Onion', '1'], ['Thyme', '3 sprigs']],
+    ['Brown the seasoned chicken well.', 'Add the onion, carrots and tomatoes.', 'Cover and simmer for 40 minutes until tender.']],
+  ['53367', 'Chicken fried rice', 'wuyd2h1765655837.jpg', 'Chicken', 'Chinese', 25, 'Easy',
+    'Quick fried rice with your peas, carrots and eggs.',
+    [['Rice', '300 g cooked'], ['Chicken thighs', '2'], ['Peas', '100 g'], ['Carrots', '1'], ['Eggs', '2'], ['Soy sauce', '2 tbsp']],
+    ['Stir-fry the diced chicken until cooked.', 'Add the carrots and peas for 2 minutes.', 'Push aside, scramble the eggs, then add the rice and soy sauce.']],
+  ['53069', 'Bistek', '4pqimk1683207418.jpg', 'Beef', 'Filipino', 30, 'Easy',
+    'Thin steak in a lemony onion sauce.',
+    [['Steak', '400 g'], ['Lemon', '2'], ['Soy sauce', '4 tbsp'], ['Onion', '2']],
+    ['Slice the steak thinly and marinate in soy and lemon juice.', 'Fry the onion rings and set aside.', 'Fry the steak quickly, add the marinade and onions and simmer for 5 minutes.']],
+  ['53533', 'Breaded steak', 'lmwaf61783805434.jpg', 'Beef', 'Colombian', 30, 'Medium',
+    'Crispy steak with your eggs and bread.',
+    [['Steak', '2 thin'], ['Eggs', '1'], ['Bread', '2 slices, as crumbs'], ['Lemon', '1']],
+    ['Flatten the steaks and season.', 'Dip in beaten egg, then breadcrumbs.', 'Fry for 3 minutes each side and serve with lemon.']],
+  ['53491', 'Shopska salad', 'bqx8mc1782684286.jpg', 'Side', 'Bulgarian', 10, 'Easy',
+    'A fresh salad of tomatoes topped with feta.',
+    [['Tomatoes', '3'], ['Feta', '100 g'], ['Cucumber', '1'], ['Bell pepper', '1'], ['Onion', '1/2']],
+    ['Chop the tomatoes, cucumber, pepper and onion.', 'Dress with oil and vinegar.', 'Grate the feta over the top.']],
+  ['52852', 'Tuna Niçoise', 'yypwwq1511304979.jpg', 'Seafood', 'French', 25, 'Easy',
+    'A filling salad with eggs, tomatoes and a mustard dressing.',
+    [['Eggs', '2'], ['Tomatoes', '2'], ['Lemon', '1'], ['Mustard', '1 tsp'], ['Tuna', '1 can'], ['Green beans', '100 g']],
+    ['Boil the eggs for 8 minutes and the beans for 4.', 'Whisk lemon juice, mustard and oil into a dressing.', 'Arrange everything on a plate and pour over the dressing.']],
+  ['52841', 'Creamy tomato soup', 'stpuws1511191310.jpg', 'Starter', 'British', 35, 'Easy',
+    'Smooth soup with your tomatoes, carrots and a splash of milk.',
+    [['Tomatoes', '8'], ['Carrots', '1'], ['Milk', '100 ml'], ['Onion', '1'], ['Stock', '500 ml']],
+    ['Soften the onion and carrot.', 'Add the tomatoes and stock and simmer for 20 minutes.', 'Blend smooth and stir in the milk.']],
+  ['52925', 'Split pea soup', 'xxtsvx1511814083.jpg', 'Side', 'Canadian', 60, 'Easy',
+    'A thick, warming soup with your peas and carrots.',
+    [['Peas', '300 g'], ['Carrots', '2'], ['Onion', '1'], ['Stock', '1 litre'], ['Ham', '100 g']],
+    ['Soften the onion and carrots.', 'Add the peas and stock and simmer for 40 minutes.', 'Blend half and stir in the chopped ham.']],
+  ['53312', 'Tangy cabbage slaw', 'e2g2r21764367568.jpg', 'Side', 'Ukrainian', 15, 'Easy',
+    'Crunchy carrots in a lemon, yogurt and mustard dressing.',
+    [['Carrots', '2'], ['Lemon', '1'], ['Yogurt', '3 tbsp'], ['Mustard', '1 tsp'], ['Cabbage', '1/4']],
+    ['Shred the cabbage and grate the carrots.', 'Mix the yogurt, lemon juice and mustard.', 'Toss together and season.']],
+  ['53038', 'Mustard champ', 'o7p9581608589317.jpg', 'Side', 'Irish', 30, 'Easy',
+    'Buttery mash with milk and a kick of mustard.',
+    [['Potatoes', '800 g'], ['Milk', '150 ml'], ['Butter', '50 g'], ['Mustard', '1 tbsp'], ['Spring onions', '4']],
+    ['Boil the potatoes until soft.', 'Warm the milk with the sliced spring onions.', 'Mash the potatoes with the milk, butter and mustard.']],
+  ['52849', 'Spinach and ricotta cannelloni', 'wspuvp1511303478.jpg', 'Vegetarian', 'Italian', 60, 'Medium',
+    'Baked pasta tubes filled with your spinach.',
+    [['Spinach', '300 g'], ['Tomatoes', '6'], ['Milk', '200 ml'], ['Ricotta', '250 g'], ['Cannelloni', '12 tubes']],
+    ['Wilt the spinach and mix with the ricotta.', 'Fill the cannelloni tubes.', 'Lay them on a tomato sauce, top with a little milk and cheese.', 'Bake at 190°C for 35 minutes.']],
+  ['52872', 'Spanish tortilla', 'quuxsx1511476154.jpg', 'Vegetarian', 'Spanish', 45, 'Medium',
+    'A thick potato omelette, great hot or cold.',
+    [['Eggs', '6'], ['Potatoes', '500 g'], ['Onion', '1']],
+    ['Slowly fry the sliced potatoes and onion in oil until soft.', 'Mix into the beaten eggs.', 'Cook in a pan until set, flip with a plate and cook the other side.']],
+];
+
+const EXTRA_RECIPES: DemoRecipe[] = EXTRAS.map(
+  ([id, name, photo, category, cuisine, minutes, difficulty, why, ingredients, steps]) => ({
+    recipe: {
+      id: `demo-${id}`,
+      name,
+      imageUrl: MEALDB_PHOTOS + photo,
+      category,
+      cuisine,
+      ingredients: ingredients.map(([n, measure]) => ({ name: n, measure })),
+      steps,
+    },
+    needs: ingredients.map(([n]) => n),
+    minutes,
+    difficulty,
+    why,
+  }),
+);
+
 // Staples the "Assume basics at home" setting covers.
-const BASICS = ['garlic', 'onion', 'stock', 'rosemary'];
+const BASICS = ['garlic', 'onion', 'stock', 'rosemary', 'flour'];
 
 /** Pretends to pick recipes, then returns those that fit what is in the fridge best. */
 export async function demoFindRecipes(fridge: string[], assumeBasics: boolean): Promise<Suggestion[]> {
   await wait(2200);
   const have = new Set(fridge.map((f) => f.toLowerCase()));
-  return RECIPES.map(({ needs, ...rest }) => {
+  return [...RECIPES, ...EXTRA_RECIPES].map(({ needs, ...rest }) => {
     const fromFridge = needs.filter((n) => have.has(n.toLowerCase()));
     const missing = needs.filter(
       (n) => !have.has(n.toLowerCase()) && !(assumeBasics && BASICS.includes(n.toLowerCase())),
