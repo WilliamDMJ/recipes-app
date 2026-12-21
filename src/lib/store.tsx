@@ -99,7 +99,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, suggestions }));
   }, [state.ingredients, state.assumeStaples]);
 
-  const startOver = useCallback(() => setState(initial), []);
+  // Keep the user's cooking preference when starting a new scan.
+  const startOver = useCallback(() => setState((s) => ({ ...initial, assumeStaples: s.assumeStaples })), []);
 
   const value = useMemo<Store>(
     () => ({
@@ -113,7 +114,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       findRecipes,
       startOver,
     }),
-    [state, addPhotos, removePhoto, scanPhotos, addIngredient, removeIngredient, setAssumeStaples, findRecipes, startOver],
+    [
+      state,
+      addPhotos,
+      removePhoto,
+      scanPhotos,
+      addIngredient,
+      removeIngredient,
+      setAssumeStaples,
+      findRecipes,
+      startOver,
+    ],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
