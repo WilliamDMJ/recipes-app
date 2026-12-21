@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { getApiKey } from './apiKey';
-import { identifyFood, rankRecipes } from './claude';
+import { identifyFood, rankRecipes, understandAnswer } from './claude';
 import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
+import { guessCategory } from './guessCategory';
 import { findCandidateRecipes } from './mealdb';
 import { fitsTastes, hasAnyTastes } from './tastes';
 import { useTastes } from './tastesStore';
-import type { Category, Ingredient, Photo, Suggestion } from './types';
+import type { Category, Guess, Ingredient, Photo, Suggestion } from './types';
+import { applyAnswer, guessFromText, mergeScanned, sameName } from './unsure';
 import { putUseItUpFirst, soonItems } from './useItUp';
 
 export class MissingKeyError extends Error {
@@ -31,6 +33,10 @@ type Store = State & {
   removeIngredient: (id: string) => void;
   /** Marks an item to use soon, or clears the mark. */
   toggleUseSoon: (id: string) => void;
+  /** The user picked what an unsure item is. */
+  answerUnsure: (id: string, answer: Guess) => void;
+  /** The user typed what an unsure item is, e.g. "it's sour cream". */
+  explainUnsure: (id: string, text: string) => Promise<void>;
   setAssumeStaples: (value: boolean) => void;
   findRecipes: () => Promise<void>;
   startOver: () => void;
@@ -40,7 +46,6 @@ const StoreContext = createContext<Store | null>(null);
 
 let counter = 0;
 const newId = () => `i${Date.now()}-${counter++}`;
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const initial: State = { photos: [], scannedPhotoIds: [], ingredients: [], assumeStaples: true, suggestions: [] };
 
@@ -65,17 +70,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const scanPhotos = useCallback(async (toScan: Photo[]) => {
     if (toScan.length === 0) return;
     const found = DEMO ? await demoIdentifyFood(toScan) : await identifyFood(await requireKey(), toScan);
-    setState((s) => {
-      const merged = [...s.ingredients];
-      for (const item of found) {
-        const existing = merged.findIndex((m) => sameName(m.name, item.name));
-        if (existing === -1) merged.push({ id: newId(), ...item });
-        // Seen again in another photo looking past its best: mark it, but never clear a mark.
-        else if (item.useSoon && !merged[existing].useSoon)
-          merged[existing] = { ...merged[existing], useSoon: true, useSoonNote: item.useSoonNote };
-      }
-      return { ...s, ingredients: merged, scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)] };
-    });
+    setState((s) => ({
+      ...s,
+      ingredients: mergeScanned(s.ingredients, found),
+      scannedPhotoIds: [...s.scannedPhotoIds, ...toScan.map((p) => p.id)],
+    }));
   }, []);
 
   const addIngredient = useCallback((name: string, category: Category) => {
@@ -100,6 +99,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ),
     }));
   }, []);
+
+  const answerUnsure = useCallback((id: string, answer: Guess) => {
+    setState((s) => ({ ...s, ingredients: applyAnswer(s.ingredients, id, answer) }));
+  }, []);
+
+  const explainUnsure = useCallback(
+    async (id: string, text: string) => {
+      const item = state.ingredients.find((i) => i.id === id);
+      if (!item || !text.trim()) return;
+      const local = guessFromText(text, item, guessCategory);
+      let answer = local;
+      if (!DEMO) {
+        const key = await getApiKey();
+        // If the AI can't be reached, go with what they typed.
+        if (key) answer = await understandAnswer(key, item, text.trim()).catch(() => local);
+      }
+      if (answer) answerUnsure(id, answer);
+    },
+    [state.ingredients, answerUnsure],
+  );
 
   const setAssumeStaples = useCallback((value: boolean) => setState((s) => ({ ...s, assumeStaples: value })), []);
 
@@ -149,6 +168,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addIngredient,
       removeIngredient,
       toggleUseSoon,
+      answerUnsure,
+      explainUnsure,
       setAssumeStaples,
       findRecipes,
       startOver,
@@ -161,6 +182,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addIngredient,
       removeIngredient,
       toggleUseSoon,
+      answerUnsure,
+      explainUnsure,
       setAssumeStaples,
       findRecipes,
       startOver,

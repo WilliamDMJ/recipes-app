@@ -19,6 +19,15 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number];
 
+/** What an item is: the name shown, the name used to search recipes, and its type. */
+export type Guess = {
+  /** What the user sees, e.g. "Cheddar". */
+  name: string;
+  /** Generic name used to search the recipe collection, e.g. "Cheddar Cheese". */
+  searchTerm: string;
+  category: Category;
+};
+
 export type Ingredient = {
   id: string;
   /** What the user sees, e.g. "Cheddar". */
@@ -30,6 +39,11 @@ export type Ingredient = {
   useSoon?: boolean;
   /** Why the AI thinks it should be used soon, e.g. "Leaves look wilted". */
   useSoonNote?: string;
+  /**
+   * Set when the AI wasn't sure what this is. The name is its best guess, and the app asks the user
+   * ("Is this Yogurt or Sour cream?") until they answer.
+   */
+  unsure?: { alternatives: Guess[]; note?: string };
 };
 
 export type RecipeIngredient = { name: string; measure: string };
