@@ -5,6 +5,7 @@ import { Easing, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountProvider } from '../lib/account';
+import { CookedProvider } from '../lib/cookedStore';
 import { FavoritesProvider } from '../lib/favorites';
 import { KitchenProvider } from '../lib/kitchenStore';
 import { ShoppingListProvider } from '../lib/shoppingListStore';
@@ -32,7 +33,9 @@ export default function RootLayout() {
               <StoreProvider>
                 <FavoritesProvider>
                   <ShoppingListProvider>
-                    <Screens />
+                    <CookedProvider>
+                      <Screens />
+                    </CookedProvider>
                   </ShoppingListProvider>
                 </FavoritesProvider>
               </StoreProvider>
@@ -54,6 +57,7 @@ function Screens() {
     const timer = setTimeout(() => {
       import('./favorites').catch(() => {});
       import('./shopping-list').catch(() => {});
+      import('./cooked').catch(() => {});
     }, 1500);
     return () => clearTimeout(timer);
   }, []);
@@ -78,12 +82,17 @@ function Screens() {
             name="shopping-list"
             options={{ animation: 'fade_from_bottom', transitionSpec: { open: gentleTiming, close: gentleTiming } }}
           />
+          <WebStack.Screen
+            name="cooked"
+            options={{ animation: 'fade_from_bottom', transitionSpec: { open: gentleTiming, close: gentleTiming } }}
+          />
         </WebStack>
       ) : (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           {/* Favorites and the shopping list rise gently into view instead of snapping in. */}
           <Stack.Screen name="favorites" options={gentle} />
           <Stack.Screen name="shopping-list" options={gentle} />
+          <Stack.Screen name="cooked" options={gentle} />
         </Stack>
       )}
     </>

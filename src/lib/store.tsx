@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getApiKey } from './apiKey';
 import { identifyFood, rankRecipes, understandAnswer } from './claude';
+import { putBack, takeOut, usedFromFridge, whatsLeftCanMake } from './cooking';
 import { DEMO, demoFindRecipes, demoIdentifyFood } from './demo';
 import { guessCategory } from './guessCategory';
 import { loadRecipes, searchRecipeIds } from './mealdb';
@@ -29,6 +30,18 @@ type State = {
   seenRecipeIds: string[];
   /** Whether there are recipes for these ingredients that haven't been shown yet. */
   moreRecipes: boolean;
+  /** The recipe the person selected to cook, and what it took out of the fridge list. */
+  cooking: Cooking | null;
+};
+
+export type Cooking = {
+  suggestion: Suggestion;
+  /** When it was selected; also identifies this cook in "Cooked before". */
+  at: number;
+  /** Fridge items the recipe used, taken off the list. Ones put back are no longer here. */
+  removed: Ingredient[];
+  /** The fridge list and recipes from just before, so it can all be undone. */
+  before: { ingredients: Ingredient[]; suggestions: Suggestion[] };
 };
 
 type Store = State & {
@@ -51,6 +64,15 @@ type Store = State & {
    * When every recipe has been shown, starts again from the best ones.
    */
   refreshRecipes: () => Promise<void>;
+  /**
+   * "Select this recipe": takes what it uses out of the fridge list and checks the other recipes
+   * against what's left.
+   */
+  selectRecipe: (s: Suggestion, at: number) => void;
+  /** The person still has some of a used item: put it back on the fridge list. */
+  putBackUsed: (id: string) => void;
+  /** Not cooking it after all: the fridge list and recipes go back to how they were. */
+  unselectRecipe: () => void;
   startOver: () => void;
 };
 
@@ -66,6 +88,7 @@ const initial: State = {
   suggestions: [],
   seenRecipeIds: [],
   moreRecipes: false,
+  cooking: null,
 };
 
 const recipeId = (s: Suggestion) => s.recipe.id;
@@ -168,7 +191,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [state.ingredients, answerUnsure],
   );
 
-
   // Every recipe found for the current ingredients, best first: full suggestions in demo mode,
   // recipe ids from the collection otherwise (details are loaded a batch at a time).
   const pool = useRef<{ demo: Suggestion[]; ids: string[] }>({
@@ -266,6 +288,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       suggestions: batch,
       seenRecipeIds: seen,
       moreRecipes: more,
+      // A new search is for what's in the fridge now, so the last cook can't be undone here any more.
+      cooking: null,
     }));
   }, [state.ingredients, kitchen, pickBatch]);
 
@@ -287,6 +311,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   }, [state.moreRecipes, state.seenRecipeIds, pickBatch]);
 
+  const selectRecipe = useCallback((chosen: Suggestion, at: number) => {
+    setState((s) => {
+      // Cooking something new: whatever was selected before stays cooked.
+      const used = usedFromFridge(chosen, s.ingredients);
+      const ingredients = takeOut(s.ingredients, used);
+      return {
+        ...s,
+        ingredients,
+        suggestions: whatsLeftCanMake(s.suggestions, chosen.recipe.id, ingredients),
+        cooking: {
+          suggestion: chosen,
+          at,
+          removed: used,
+          before: { ingredients: s.ingredients, suggestions: s.suggestions },
+        },
+      };
+    });
+  }, []);
+
+  const putBackUsed = useCallback((id: string) => {
+    setState((s) => {
+      const c = s.cooking;
+      const item = c?.removed.find((i) => i.id === id);
+      if (!c || !item) return s;
+      const ingredients = putBack(s.ingredients, [item], c.before.ingredients);
+      return {
+        ...s,
+        ingredients,
+        suggestions: whatsLeftCanMake(c.before.suggestions, c.suggestion.recipe.id, ingredients),
+        cooking: { ...c, removed: c.removed.filter((i) => i.id !== id) },
+      };
+    });
+  }, []);
+
+  const unselectRecipe = useCallback(() => {
+    setState((s) =>
+      s.cooking
+        ? {
+            ...s,
+            ingredients: putBack(s.ingredients, s.cooking.removed, s.cooking.before.ingredients),
+            suggestions: s.cooking.before.suggestions,
+            cooking: null,
+          }
+        : s,
+    );
+  }, []);
+
   const startOver = useCallback(() => setState(initial), []);
 
   const value = useMemo<Store>(
@@ -302,6 +373,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       explainUnsure,
       findRecipes,
       refreshRecipes,
+      selectRecipe,
+      putBackUsed,
+      unselectRecipe,
       startOver,
     }),
     [
@@ -316,6 +390,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       explainUnsure,
       findRecipes,
       refreshRecipes,
+      selectRecipe,
+      putBackUsed,
+      unselectRecipe,
       startOver,
     ],
   );

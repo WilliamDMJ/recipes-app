@@ -2,17 +2,19 @@ import { goBack } from '../../lib/nav';
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToListButton } from '../../components/AddToListButton';
+import { SelectRecipeCard, UsedFromFridgeCard, WhatsLeftList } from '../../components/CookThisRecipe';
 import { NoteCard, RecipeStats, ServingsStepper, StepTime } from '../../components/RecipeDetails';
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
 import { IconButton, Tag, useUiStyles } from '../../components/ui';
 import { notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
+import { useCooked } from '../../lib/cookedStore';
 import { useFavorites } from '../../lib/favorites';
 import { useStore } from '../../lib/store';
 import { scaleMeasure, stepMinutes } from '../../lib/recipeDetail';
@@ -24,18 +26,27 @@ export default function RecipeScreen() {
   const ui = useUiStyles();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { suggestions } = useStore();
+  const store = useStore();
+  const { suggestions, cooking } = store;
   const shoppingList = useShoppingList();
   const { favorites, isFavorite, toggleFavorite } = useFavorites();
-  // A favorite opens even after a new scan, so look there too.
-  const fromScan = suggestions.find((x) => x.recipe.id === id);
-  const found = fromScan ?? favorites.find((x) => x.recipe.id === id);
+  const { cooked, addCooked, undoCooked } = useCooked();
+  const cookingThis = cooking?.suggestion.recipe.id === id ? cooking : null;
+  // A favorite or a recipe cooked before opens even after a new scan, so look there too.
+  const fromScan = suggestions.find((x) => x.recipe.id === id) ?? cookingThis?.suggestion;
+  const pastCook = cooked.find((x) => x.recipe.id === id);
+  const found = fromScan ?? favorites.find((x) => x.recipe.id === id) ?? pastCook;
   // Keep showing the recipe if it is unsaved while open from Favorites.
   const [kept, setKept] = useState(found);
   if (found && found !== kept) setKept(found);
   const s = found ?? kept;
   // Servings picked with the stepper; until then, what the recipe is written for.
   const [servingsPicked, setServings] = useState<number>();
+  const [finding, setFinding] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const cookY = useRef(0);
+  const cookCard = useRef<HostInstance>(null);
+  const sheetY = useRef(0);
 
   if (!s) {
     return (
@@ -54,9 +65,41 @@ export default function RecipeScreen() {
   const factor = servings / baseServings;
   const haveCount = recipe.ingredients.filter((i) => !missing.has(i.name.toLowerCase())).length;
 
+  function select() {
+    if (!s) return;
+    const at = Date.now();
+    store.selectRecipe(s, at);
+    addCooked(s, at);
+    // Bring what came out of the fridge, and the steps under it, up to the top of the screen.
+    setTimeout(() => {
+      // In a browser the page itself scrolls, not the ScrollView, so scroll the card into view.
+      const card = cookCard.current as unknown as { scrollIntoView?: (o: object) => void } | null;
+      if (Platform.OS === 'web' && card?.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else scroll.current?.scrollTo({ y: Math.max(0, sheetY.current + cookY.current - 16), animated: true });
+    }, 60);
+  }
+
+  function unselect() {
+    if (!cookingThis) return;
+    undoCooked(cookingThis.suggestion.recipe.id, cookingThis.at);
+    store.unselectRecipe();
+  }
+
+  async function findMore() {
+    setFinding(true);
+    try {
+      await store.findRecipes();
+      router.dismissTo('/recipes');
+    } catch {
+      // Nothing new fits: the list above still shows what's left.
+    } finally {
+      setFinding(false);
+    }
+  }
+
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <View>
           <Image
             source={{ uri: recipe.imageUrl }}
@@ -75,7 +118,12 @@ export default function RecipeScreen() {
           </View>
         </View>
 
-        <View style={styles.sheet}>
+        <View
+          style={styles.sheet}
+          onLayout={(e) => {
+            sheetY.current = e.nativeEvent.layout.y;
+          }}
+        >
           <View style={{ gap: 6 }}>
             <Text style={styles.title} accessibilityRole="header">
               {recipe.name}
@@ -96,7 +144,9 @@ export default function RecipeScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={styles.section}>{fromScan ? 'From your fridge' : 'From your fridge when you saved it'}</Text>
+            <Text style={styles.section}>
+              {cookingThis ? 'Used from your fridge' : fromScan ? 'From your fridge' : 'From your fridge last time'}
+            </Text>
             <View style={styles.tags}>
               {s.fromFridge.map((name) => (
                 <Tag key={name} label={name} icon="check" />
@@ -149,33 +199,70 @@ export default function RecipeScreen() {
             </View>
           </View>
 
-          <View style={{ gap: 12 }}>
-            <Text style={styles.section}>
-              Steps <Text style={styles.meta}>· {recipe.steps.length}</Text>
-            </Text>
-            {recipe.steps.map((step, i) => {
-              const minutes = stepMinutes(step);
-              return (
-                <View key={i} style={styles.step}>
-                  <View style={styles.stepNumber}>
-                    <Text style={styles.stepNumberText}>{i + 1}</Text>
-                  </View>
-                  <View style={{ flex: 1, gap: 6 }}>
-                    <Text style={styles.body}>{step}</Text>
-                    {minutes ? <StepTime minutes={minutes} /> : null}
-                  </View>
-                </View>
-              );
-            })}
-            {factor !== 1 ? (
-              <Text style={styles.meta}>
-                Amounts above are for {servings}; the steps are written for {baseServings}, so cooking times may change a
-                little.
-              </Text>
-            ) : null}
+          <View
+            ref={cookCard}
+            style={{ scrollMarginTop: 16 } as object}
+            onLayout={(e) => {
+              cookY.current = e.nativeEvent.layout.y;
+            }}
+          >
+            {cookingThis ? (
+              <UsedFromFridgeCard removed={cookingThis.removed} onPutBack={store.putBackUsed} onUndo={unselect} />
+            ) : (
+              <View style={{ gap: 8 }}>
+                {pastCook ? (
+                  <Text style={styles.meta}>
+                    You’ve cooked this {pastCook.times.length === 1 ? 'once' : `${pastCook.times.length} times`} before.
+                  </Text>
+                ) : null}
+                <SelectRecipeCard steps={recipe.steps.length} onSelect={select} />
+              </View>
+            )}
           </View>
 
-          {s.tip ? <NoteCard icon="star" title="Cook’s tip" text={s.tip} /> : null}
+          {cookingThis ? (
+            <View style={{ gap: 12 }}>
+              <Text style={styles.section}>
+                Steps <Text style={styles.meta}>· {recipe.steps.length}</Text>
+              </Text>
+              {recipe.steps.map((step, i) => {
+                const minutes = stepMinutes(step);
+                return (
+                  <View key={i} style={styles.step}>
+                    <View style={styles.stepNumber}>
+                      <Text style={styles.stepNumberText}>{i + 1}</Text>
+                    </View>
+                    <View style={{ flex: 1, gap: 6 }}>
+                      <Text style={styles.body}>{step}</Text>
+                      {minutes ? <StepTime minutes={minutes} /> : null}
+                    </View>
+                  </View>
+                );
+              })}
+              {factor !== 1 ? (
+                <Text style={styles.meta}>
+                  Amounts above are for {servings}; the steps are written for {baseServings}, so cooking times may
+                  change a little.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {cookingThis && s.tip ? <NoteCard icon="star" title="Cook’s tip" text={s.tip} /> : null}
+
+          {cookingThis ? (
+            <WhatsLeftList
+              suggestions={suggestions}
+              onOpen={(x) =>
+                router.push({
+                  pathname: '/recipe/[id]',
+                  params: { id: x.recipe.id },
+                })
+              }
+              onFindMore={store.ingredients.length > 0 && !finding ? findMore : undefined}
+              onOpenCooked={() => router.push('/cooked')}
+            />
+          ) : null}
 
           {recipe.youtubeUrl || recipe.sourceUrl ? (
             <View style={{ gap: 4 }}>
@@ -210,7 +297,13 @@ const useStyles = makeStyles((colors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     hero: { width: '100%', height: 320, backgroundColor: colors.surfaceMuted },
-    heroButtons: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between' },
+    heroButtons: {
+      position: 'absolute',
+      left: 20,
+      right: 20,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
     sheet: {
       marginTop: -26,
       backgroundColor: colors.background,
@@ -226,8 +319,18 @@ const useStyles = makeStyles((colors) =>
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     body: { fontSize: 15, lineHeight: 22, color: colors.body },
     sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    ingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-    measure: { fontSize: 14, color: colors.textMuted, maxWidth: '45%', textAlign: 'right' },
+    ingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 12,
+    },
+    measure: {
+      fontSize: 14,
+      color: colors.textMuted,
+      maxWidth: '45%',
+      textAlign: 'right',
+    },
     divider: { borderTopWidth: 1, borderTopColor: colors.surfaceMuted },
     step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
     stepNumber: {
@@ -240,7 +343,12 @@ const useStyles = makeStyles((colors) =>
       marginTop: 1,
     },
     stepNumberText: { color: colors.onAccent, fontSize: 13, fontWeight: '800' },
-    linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+    linkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 44,
+    },
     link: { color: colors.accent, fontSize: 15, fontWeight: '800' },
     credit: { fontSize: 12, color: colors.textMuted },
   }),

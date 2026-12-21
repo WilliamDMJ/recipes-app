@@ -206,6 +206,7 @@ function Welcome({
   return (
     <View style={[styles.screen, styles.pad, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <IconButton icon="clock" label="Recipes you cooked before" onPress={() => router.push('/cooked')} />
         <IconButton icon="heart" label="Favorite recipes" onPress={() => router.push('/favorites')} />
         {settingsButton}
       </View>
