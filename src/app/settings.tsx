@@ -5,6 +5,7 @@ import { Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from '
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, Pill, PrimaryButton, useUiStyles } from '../components/ui';
+import { useAccount } from '../lib/account';
 import { getApiKey, setApiKey } from '../lib/apiKey';
 import { useStore } from '../lib/store';
 import { describeTastes } from '../lib/tastes';
@@ -26,6 +27,7 @@ export default function SettingsScreen() {
   const [saved, setSaved] = useState(false);
   const { assumeStaples, setAssumeStaples } = useStore();
   const { tastes } = useTastes();
+  const account = useAccount();
 
   useEffect(() => {
     getApiKey().then((k) => setKey(k ?? ''));
@@ -43,6 +45,27 @@ export default function SettingsScreen() {
         contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={[ui.card, styles.card]}>
+          <Text style={styles.label}>Account</Text>
+          <Text style={styles.help}>
+            {account.status === 'signedIn'
+              ? `Signed in as ${account.name ? `${account.name} (${account.email})` : account.email}.`
+              : 'You’re using Peekachef without an account.'}{' '}
+            Accounts aren’t connected yet, so everything stays on this phone.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              account.signOut();
+              router.replace('/welcome');
+            }}
+            hitSlop={8}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            <Text style={styles.link}>{account.status === 'signedIn' ? 'Log out' : 'Log in or sign up'}</Text>
+          </Pressable>
+        </View>
+
         <View style={[ui.card, styles.card]}>
           <Text style={styles.label}>Claude API key</Text>
           <Text style={styles.help}>
