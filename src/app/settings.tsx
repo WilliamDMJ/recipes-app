@@ -1,7 +1,8 @@
 import { goBack } from '../lib/nav';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, IconButton, Pill, PrimaryButton, useUiStyles } from '../components/ui';
 import { getApiKey, setApiKey } from '../lib/apiKey';
