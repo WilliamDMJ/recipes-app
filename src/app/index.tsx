@@ -351,7 +351,7 @@ function PhotoRow({ scanning, onAdd, onClear }: { scanning: boolean; onAdd: () =
         </View>
         <Text style={styles.muted}>
           {restoredAt
-            ? `Saved from last time (${photoCount}), with anything you cooked taken off. Shopped since? Add a photo.`
+            ? `Saved from last time${photos.length > 0 ? ` (${photoCount})` : ''}, with anything you cooked taken off. Shopped since? Add a photo.`
             : `From ${photoCount}. Add more for your freezer or cupboard.`}
         </Text>
       </View>

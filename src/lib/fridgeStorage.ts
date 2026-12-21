@@ -17,7 +17,15 @@ function photoFolder(): Directory {
 
 export async function loadFridge(): Promise<SavedFridge | null> {
   try {
-    return fromSaved(await AsyncStorage.getItem(STORAGE_KEY));
+    const saved = fromSaved(await AsyncStorage.getItem(STORAGE_KEY));
+    if (!saved || isWeb) return saved;
+    // An app update can move the app's folder on iPhone: point kept photos at where they are now.
+    const folder = photoFolder();
+    const photos = saved.photos.map((p) => {
+      const name = p.uri.match(/\/fridge-photos\/([^/]+)$/)?.[1];
+      return name ? { ...p, uri: new File(folder, name).uri } : p;
+    });
+    return { ...saved, photos };
   } catch {
     return null;
   }
