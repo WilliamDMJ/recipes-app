@@ -48,17 +48,20 @@ async function loadFridges(): Promise<Fridge[]> {
   for (const name of fs.readdirSync(FRIDGES).sort()) {
     const dir = path.join(FRIDGES, name);
     if (!fs.statSync(dir).isDirectory()) continue;
-    const truthFile = path.join(dir, 'truth.txt');
-    if (!fs.existsSync(truthFile)) {
-      console.warn(`Skipping ${name}: no truth.txt`);
+    // truth.txt, or any one .txt file (Windows can hide the extension, giving names like truth.txt.txt).
+    const txts = fs.readdirSync(dir).filter((f) => /\.txt$/i.test(f));
+    const truthName = txts.find((f) => f.toLowerCase() === 'truth.txt') ?? (txts.length === 1 ? txts[0] : undefined);
+    if (!truthName) {
+      console.warn(`Skipping ${name}: ${txts.length ? 'several .txt files, name one truth.txt' : 'no truth.txt'}`);
       continue;
     }
+    const truthFile = path.join(dir, truthName);
     const truth = fs
       .readFileSync(truthFile, 'utf8')
       .split(/\r?\n/)
       .map((line) => line.replace(/#.*/, '').trim())
       .filter(Boolean);
-    const files = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|heic|webp)$/i.test(f)).sort();
+    const files = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|heic|heif|avif|webp)$/i.test(f)).sort();
     if (files.length === 0) {
       console.warn(`Skipping ${name}: no photos`);
       continue;
