@@ -1,40 +1,53 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useStore } from '../lib/store';
 import type { Ingredient } from '../lib/types';
-import { choicesFor, unsureItems, unsureQuestion } from '../lib/unsure';
+import { choicesFor, unsureItems } from '../lib/unsure';
+import { BottomSheet } from './BottomSheet';
 import { Pressable } from './Pressable';
-import { makeStyles, radius, useTheme } from '../theme';
+import { makeStyles, useTheme } from '../theme';
 import { useUiStyles } from './ui';
 
 /**
- * "Quick check": items the AI wasn't sure about. The user taps the right answer, types what it
- * really is, or leaves it out. Until they answer, the AI's best guess stays on the list.
+ * "Quick check": asks about the items the AI wasn't sure about, one at a time. The user taps the
+ * right answer, types what it really is, or leaves it out. Until they answer, the AI's best guess
+ * stays on the list.
  */
-export function QuickCheck() {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const ui = useUiStyles();
+export function QuickCheckSheet({
+  visible,
+  firstId,
+  onClose,
+}: {
+  visible: boolean;
+  /** The item to ask about first, when the user tapped it in the list. */
+  firstId: string | null;
+  onClose: () => void;
+}) {
   const { ingredients } = useStore();
   const unsure = unsureItems(ingredients);
-  if (unsure.length === 0) return null;
+  const empty = unsure.length === 0;
+  // How many questions there were when the panel opened, for "Question 1 of 2".
+  const [total, setTotal] = useState(0);
+  if (!visible && total !== 0) setTotal(0);
+  if (visible && unsure.length > total) setTotal(unsure.length);
+  const item = unsure.find((i) => i.id === firstId) ?? unsure[0];
+
+  // All answered: close, so it doesn't open by itself after the next scan.
+  useEffect(() => {
+    if (visible && empty) onClose();
+  }, [visible, empty, onClose]);
+
   return (
-    <View style={styles.card}>
-      <View style={ui.row}>
-        <Feather name="help-circle" size={18} color={colors.accentDark} />
-        <Text style={styles.title} accessibilityRole="header">
-          Quick check
-        </Text>
-      </View>
-      <Text style={styles.hint}>
-        We weren’t sure about {unsure.length === 1 ? 'this one' : `these ${unsure.length}`}. Tap the right answer so
-        your recipes fit.
-      </Text>
-      {unsure.map((item) => (
-        <Question key={item.id} item={item} />
-      ))}
-    </View>
+    <BottomSheet
+      visible={visible && !empty}
+      eyebrow={total > 1 ? `Question ${total - unsure.length + 1} of ${total}` : undefined}
+      title="What is this?"
+      hint={item?.unsure?.note || 'We weren’t sure about this one.'}
+      onClose={onClose}
+    >
+      {item ? <Question key={item.id} item={item} /> : null}
+    </BottomSheet>
   );
 }
 
@@ -54,18 +67,17 @@ function Question({ item }: { item: Ingredient }) {
     setFailed(false);
     try {
       await explainUnsure(item.id, text);
+      // An answered question goes away. Still here means the text gave no answer, like "...".
+      setFailed(true);
     } catch {
       setFailed(true);
+    } finally {
       setBusy(false);
     }
   }
 
   return (
-    <View style={styles.item}>
-      <View style={{ gap: 2 }}>
-        <Text style={styles.question}>{unsureQuestion(item)}</Text>
-        {item.unsure?.note ? <Text style={styles.note}>{item.unsure.note}</Text> : null}
-      </View>
+    <View style={{ gap: 10 }}>
       <View style={styles.choices}>
         {choicesFor(item).map((choice) => (
           <Pressable
@@ -78,23 +90,23 @@ function Question({ item }: { item: Ingredient }) {
             <Text style={styles.choiceText}>{choice.name}</Text>
           </Pressable>
         ))}
+      </View>
+      <View style={styles.links}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: typing }}
           onPress={() => setTyping((t) => !t)}
-          style={({ pressed }) => [styles.choice, styles.other, typing && styles.otherOpen, pressed && ui.pressed]}
+          style={({ pressed }) => [styles.link, pressed && ui.pressed]}
         >
-          <Feather name="edit-3" size={14} color={colors.accent} />
-          <Text style={styles.choiceText}>Something else</Text>
+          <Text style={styles.linkText}>Something else</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Leave ${item.name} out, it isn’t food`}
           onPress={() => removeIngredient(item.id)}
-          hitSlop={6}
-          style={({ pressed }) => [styles.leaveOut, pressed && ui.pressed]}
+          style={({ pressed }) => [styles.link, pressed && ui.pressed]}
         >
-          <Text style={styles.leaveOutText}>Not food</Text>
+          <Text style={styles.linkText}>Not food</Text>
         </Pressable>
       </View>
       {typing ? (
@@ -136,36 +148,22 @@ function Question({ item }: { item: Ingredient }) {
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: radius.card,
-      borderWidth: 1.5,
-      borderColor: colors.accentBorder,
-      padding: 16,
-      gap: 10,
-    },
-    title: { fontSize: 17, fontWeight: '800', color: colors.accentDark },
-    hint: { fontSize: 14, color: colors.textMuted, marginTop: -4, lineHeight: 20 },
-    item: { backgroundColor: colors.surfaceMuted, borderRadius: 18, padding: 14, gap: 10 },
-    question: { fontSize: 16, fontWeight: '800', color: colors.text },
-    note: { fontSize: 13, color: colors.textMuted },
-    choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+    choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     choice: {
-      flexDirection: 'row',
+      flexGrow: 1,
+      minHeight: 54,
       alignItems: 'center',
-      gap: 6,
-      minHeight: 40,
+      justifyContent: 'center',
       paddingHorizontal: 16,
-      borderRadius: radius.pill,
+      borderRadius: 27,
       backgroundColor: colors.surface,
       borderWidth: 1.5,
       borderColor: colors.accentBorder,
     },
-    choiceText: { fontSize: 15, fontWeight: '700', color: colors.accentDark },
-    other: { borderStyle: 'dashed' },
-    otherOpen: { borderStyle: 'solid', borderColor: colors.accent },
-    leaveOut: { paddingHorizontal: 8, paddingVertical: 8 },
-    leaveOutText: { fontSize: 14, fontWeight: '700', color: colors.textMuted, textDecorationLine: 'underline' },
+    choiceText: { fontSize: 16, fontWeight: '700', color: colors.accentDark, textAlign: 'center' },
+    links: { flexDirection: 'row' },
+    link: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    linkText: { fontSize: 15, fontWeight: '700', color: colors.textMuted, textDecorationLine: 'underline' },
     inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     input: {
       flex: 1,

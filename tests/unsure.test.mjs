@@ -1,17 +1,11 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyAnswer, choicesFor, guessFromText, mergeScanned, unsureItems, unsureQuestion } from '../src/lib/unsure.ts';
+import { applyAnswer, choicesFor, guessFromText, mergeScanned, unsureItems } from '../src/lib/unsure.ts';
 
 const dairy = (name) => ({ name, searchTerm: name, category: 'Dairy & eggs' });
 const item = (id, name, extra = {}) => ({ id, ...dairy(name), ...extra });
 const unsure = (...alts) => ({ unsure: { alternatives: alts.map(dairy), note: 'Label hidden' } });
-
-test('asks with the best guess first', () => {
-  assert.equal(unsureQuestion(item('1', 'Yogurt', unsure('Sour cream'))), 'Is this Yogurt or Sour cream?');
-  assert.equal(unsureQuestion(item('1', 'Feta', unsure('Halloumi', 'Paneer'))), 'Is this Feta, Halloumi or Paneer?');
-  assert.equal(unsureQuestion(item('1', 'Yogurt', unsure())), 'Is this Yogurt?');
-});
 
 test('choices drop repeats and keep at most four', () => {
   const choices = choicesFor(item('1', 'Feta', unsure('feta', 'A', 'B', 'C', 'D')));

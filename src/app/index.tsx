@@ -1,12 +1,14 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { QuickCheck } from '../components/QuickCheck';
+import { FridgeNotes } from '../components/FridgeNotes';
+import { QuickCheckSheet } from '../components/QuickCheck';
 import { ShoppingListButton } from '../components/ShoppingListButton';
+import { UseItUpSheet } from '../components/UseItUpSheet';
 import { Header, IconButton, Pill, PrimaryButton, SecondaryButton, useUiStyles } from '../components/ui';
 import { allDemoPhotos, DEMO, nextDemoPhoto } from '../lib/demo';
 import { guessCategory } from '../lib/guessCategory';
@@ -19,8 +21,6 @@ import { useTastes } from '../lib/tastesStore';
 import { CATEGORIES, type Category, type Ingredient, type Photo } from '../lib/types';
 import { soonItems } from '../lib/useItUp';
 import { makeStyles, radius, useTheme } from '../theme';
-
-type Filter = 'All' | Category;
 
 export default function FridgeScreen() {
   const { colors } = useTheme();
@@ -103,6 +103,15 @@ export default function FridgeScreen() {
     </View>
   );
   const [confirmClear, setConfirmClear] = useState(false);
+  // The panel that is open: a question about an unsure item, or the food to use up first.
+  const [panel, setPanel] = useState<'questions' | 'soon' | null>(null);
+  const [askFirst, setAskFirst] = useState<string | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
+
+  function openQuestions(firstId: string | null) {
+    setAskFirst(firstId);
+    setPanel('questions');
+  }
 
   // Each app start: the welcome animation. On first launch it then asks about diet, allergies
   // and favourite food, the basics at home and the appliances, before anything else.
@@ -151,11 +160,9 @@ export default function FridgeScreen() {
           />
         ) : null}
 
-        {store.ingredients.length > 0 ? <QuickCheck /> : null}
+        <FridgeNotes onQuestions={() => openQuestions(null)} onSoon={() => setPanel('soon')} />
 
-        {store.ingredients.length > 0 ? <UseItUp /> : null}
-
-        {store.ingredients.length > 0 || scanning === 0 ? <IngredientList /> : null}
+        {store.ingredients.length > 0 || scanning === 0 ? <IngredientList onAsk={openQuestions} /> : null}
       </ScrollView>
 
       {store.ingredients.length > 0 ? (
@@ -168,6 +175,8 @@ export default function FridgeScreen() {
         </View>
       ) : null}
 
+      <QuickCheckSheet visible={panel === 'questions'} firstId={askFirst} onClose={closePanel} />
+      <UseItUpSheet visible={panel === 'soon'} onClose={closePanel} />
       <ClearAllSheet
         visible={confirmClear}
         onClear={() => {
@@ -349,11 +358,11 @@ function PhotoRow({ scanning, onAdd, onClear }: { scanning: boolean; onAdd: () =
             <Text style={styles.clearButtonText}>Clear all</Text>
           </Pressable>
         </View>
-        <Text style={styles.muted}>
-          {restoredAt
-            ? `Saved from last time${photos.length > 0 ? ` (${photoCount})` : ''}, with anything you cooked taken off. Shopped since? Add a photo.`
-            : `From ${photoCount}. Add more for your freezer or cupboard.`}
-        </Text>
+        {restoredAt ? (
+          <Text style={styles.muted}>
+            {`Saved from last time${photos.length > 0 ? ` (${photoCount})` : ''}, with anything you cooked taken off. Shopped since? Add a photo.`}
+          </Text>
+        ) : null}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {photos.map((photo, i) => (
@@ -393,73 +402,28 @@ function PhotoRow({ scanning, onAdd, onClear }: { scanning: boolean; onAdd: () =
   );
 }
 
-/** The food to eat first. Recipes that use it are shown first. */
-function UseItUp() {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const ui = useUiStyles();
-  const { ingredients, toggleUseSoon } = useStore();
-  const soon = soonItems(ingredients);
-  if (soon.length === 0) return null;
-  return (
-    <View style={styles.soonCard}>
-      <View style={ui.row}>
-        <Feather name="clock" size={18} color={colors.soonText} />
-        <Text style={styles.soonTitle} accessibilityRole="header">
-          Use it up first
-        </Text>
-      </View>
-      <Text style={styles.soonHint}>Recipes that use these come first.</Text>
-      {soon.map((item) => (
-        <View key={item.id} style={styles.soonItem}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.soonName}>{item.name}</Text>
-            {item.useSoonNote ? <Text style={styles.soonNote}>{item.useSoonNote}</Text> : null}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name} is fine, stop marking it use soon`}
-            onPress={() => toggleUseSoon(item.id)}
-            hitSlop={6}
-            style={({ pressed }) => [styles.soonClear, pressed && ui.pressed]}
-          >
-            <Text style={styles.soonClearText}>It’s fine</Text>
-          </Pressable>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function IngredientList() {
+/** The food list. `onAsk` opens the question about an item the AI wasn't sure about. */
+function IngredientList({ onAsk }: { onAsk: (id: string) => void }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const ui = useUiStyles();
   const { ingredients, removeIngredient, addIngredient, toggleUseSoon } = useStore();
-  const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
 
-  const present = CATEGORIES.filter((c) => ingredients.some((i) => i.category === c));
-  // If the selected category has emptied out, go back to All.
-  const activeFilter: Filter = filter !== 'All' && !present.includes(filter) ? 'All' : filter;
-
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const visible = ingredients.filter(
-      (i) => (activeFilter === 'All' || i.category === activeFilter) && (!q || i.name.toLowerCase().includes(q)),
-    );
+    const visible = ingredients.filter((i) => !q || i.name.toLowerCase().includes(q));
     return CATEGORIES.map((category) => ({ category, items: visible.filter((i) => i.category === category) })).filter(
       (g) => g.items.length > 0,
     );
-  }, [ingredients, activeFilter, search]);
+  }, [ingredients, search]);
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 2 }}>
-        <Text style={styles.sectionLabel}>Ingredients</Text>
-        <Text style={[styles.muted, { fontSize: 13 }]}>Tap an item to mark it to use soon.</Text>
-      </View>
+      {ingredients.length > 0 && soonItems(ingredients).length === 0 ? (
+        <Text style={styles.muted}>Tap a food to mark it to use soon.</Text>
+      ) : null}
 
       {ingredients.length > 6 ? (
         <View style={styles.search}>
@@ -477,35 +441,15 @@ function IngredientList() {
         </View>
       ) : null}
 
-      {present.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Pill
-            label={`All ${ingredients.length}`}
-            selected={activeFilter === 'All'}
-            onPress={() => setFilter('All')}
-          />
-          {present.map((c) => (
-            <Pill
-              key={c}
-              label={`${c} ${ingredients.filter((i) => i.category === c).length}`}
-              selected={activeFilter === c}
-              onPress={() => setFilter(c)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
       {groups.map((group) => (
         <View key={group.category} style={{ gap: 8 }}>
-          {activeFilter === 'All' && present.length > 1 ? (
-            <Text style={styles.groupLabel}>{group.category}</Text>
-          ) : null}
+          <Text style={styles.groupLabel}>{group.category}</Text>
           <View style={styles.chips}>
             {group.items.map((item) => (
               <IngredientChip
                 key={item.id}
                 item={item}
-                onToggleSoon={() => toggleUseSoon(item.id)}
+                onPress={() => (item.unsure ? onAsk(item.id) : toggleUseSoon(item.id))}
                 onRemove={() => removeIngredient(item.id)}
               />
             ))}
@@ -524,7 +468,6 @@ function IngredientList() {
       </Pressable>
       <AddItemSheet
         visible={adding}
-        fallbackCategory={activeFilter === 'All' ? undefined : activeFilter}
         onAdd={(name, category) => {
           addIngredient(name, category);
           setAdding(false);
@@ -553,11 +496,11 @@ function IconButtonSmall({ icon, label, onPress }: { icon: 'x'; label: string; o
 
 function IngredientChip({
   item,
-  onToggleSoon,
+  onPress,
   onRemove,
 }: {
   item: Ingredient;
-  onToggleSoon: () => void;
+  onPress: () => void;
   onRemove: () => void;
 }) {
   const { colors } = useTheme();
@@ -566,10 +509,12 @@ function IngredientChip({
   return (
     <View style={[styles.chip, item.unsure && styles.chipUnsure, item.useSoon && styles.chipSoon]}>
       <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel={`${item.name}${item.unsure ? ', not sure, see Quick check' : ''}, use soon`}
-        accessibilityState={{ checked: !!item.useSoon }}
-        onPress={onToggleSoon}
+        accessibilityRole={item.unsure ? 'button' : 'switch'}
+        accessibilityLabel={
+          item.unsure ? `${item.name}, not sure, tap to check${item.useSoon ? ', use soon' : ''}` : `${item.name}, use soon`
+        }
+        accessibilityState={item.unsure ? undefined : { checked: !!item.useSoon }}
+        onPress={onPress}
         style={({ pressed }) => [styles.chipMain, pressed && ui.pressed]}
       >
         {item.useSoon ? <Feather name="clock" size={15} color={colors.soonText} /> : null}
@@ -615,12 +560,10 @@ function ClearAllSheet({ visible, onClear, onClose }: { visible: boolean; onClea
 
 function AddItemSheet({
   visible,
-  fallbackCategory,
   onAdd,
   onClose,
 }: {
   visible: boolean;
-  fallbackCategory?: Category;
   onAdd: (name: string, category: Category) => void;
   onClose: () => void;
 }) {
@@ -631,7 +574,7 @@ function AddItemSheet({
   const [name, setName] = useState('');
   // null means "use the guess"; set when the user taps a type.
   const [picked, setPicked] = useState<Category | null>(null);
-  const guess = guessCategory(name) ?? fallbackCategory ?? 'Other';
+  const guess = guessCategory(name) ?? 'Other';
   const category = picked ?? guess;
   const trimmed = name.trim();
 
@@ -718,7 +661,6 @@ const useStyles = makeStyles((colors) =>
       backgroundColor: colors.alarm,
     },
     clearConfirmText: { fontSize: 17, fontWeight: '800', color: colors.onAccent },
-    sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.textMuted },
     groupLabel: { fontSize: 13, fontWeight: '800', color: colors.accent, letterSpacing: 0.4 },
     brand: {
       flexDirection: 'row',
@@ -803,35 +745,6 @@ const useStyles = makeStyles((colors) =>
     chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
     chipUnsure: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentBorder },
     chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
-    soonCard: {
-      backgroundColor: colors.soonBg,
-      borderRadius: radius.card,
-      borderWidth: 1.5,
-      borderColor: colors.soonBorder,
-      padding: 16,
-      gap: 10,
-    },
-    soonTitle: { fontSize: 17, fontWeight: '800', color: colors.soonText },
-    soonHint: { fontSize: 14, color: colors.soonText, marginTop: -4 },
-    soonItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      paddingVertical: 10,
-      paddingLeft: 14,
-      paddingRight: 8,
-    },
-    soonName: { fontSize: 15, fontWeight: '800', color: colors.text },
-    soonNote: { fontSize: 13, color: colors.textMuted, marginTop: 1 },
-    soonClear: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surfaceMuted,
-    },
-    soonClearText: { fontSize: 13, fontWeight: '800', color: colors.accent },
     chipX: {
       width: 32,
       height: 32,

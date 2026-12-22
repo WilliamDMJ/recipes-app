@@ -1,7 +1,7 @@
 import type { Category, Guess, Ingredient } from './types';
 
-// Items the AI wasn't sure about. The app shows them in a "Quick check" card and asks the user what
-// they are, instead of guessing silently or leaving them out.
+// Items the AI wasn't sure about. The app asks the user what they are, one at a time, in the
+// "Quick check" panel, instead of guessing silently or leaving them out.
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -17,13 +17,6 @@ export function choicesFor(item: Ingredient): Guess[] {
     if (alt.name.trim() && !choices.some((c) => sameName(c.name, alt.name))) choices.push(alt);
   }
   return choices.slice(0, 4);
-}
-
-/** "Is this Yogurt or Sour cream?", "Is this Feta, Halloumi or Paneer?", or "Is this Yogurt?" */
-export function unsureQuestion(item: Ingredient): string {
-  const names = choicesFor(item).map((c) => c.name);
-  if (names.length === 1) return `Is this ${names[0]}?`;
-  return `Is this ${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}?`;
 }
 
 /**

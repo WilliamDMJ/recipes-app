@@ -34,7 +34,7 @@ William asked for big, detailed dish photos "so users know what the meal looks l
 
 ### 5. The AI is sometimes unsure, and a wrong ingredient ruins the suggestions 🟡
 In the scan test, items like yogurt versus sour cream, or a jar seen from behind, are easy to get wrong. A wrong item leads to recipes you can't actually make.
-**So:** "Quick check" asks "Is this X or Y?" for unsure items, and the list can be edited (remove, add, rename) before searching for recipes.
+**So:** "Quick check" asks "What is this?" for unsure items, one at a time, and the list can be edited (remove, add, rename) before searching for recipes.
 
 ### 6. Missing one or two ingredients is fine, if you know about it 🔴
 A recipe that needs one extra item is often still the right choice, as long as the app says so up front.
@@ -53,7 +53,7 @@ While cooking, people can't keep scrolling a long page or unlocking the phone.
 | Assumption | How to test it | Status |
 | --- | --- | --- |
 | The AI finds most of the food in a real fridge photo | Run the scan test on William's nine fridges and compare models | Kit built (PR #77), first real run pending |
-| People other than William want this | Show the demo to 5 friends, watch them use it without help, note where they get stuck | Not started |
+| People other than William want this | Show the demo to 5 friends, watch them use it without help, note where they get stuck | 1 friend so far: right after a scan the Quick check and Use it up first cards were all he saw, and he didn't know what the screen was. Both are now small buttons |
 | People are happy for fridge photos to leave the phone | Ask the same 5 people; check what the privacy notice must say | Open question |
 | Free versus paid | Ask what people would pay, compare with each scan's AI cost (a few cents) | Open question |
 
