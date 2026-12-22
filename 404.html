@@ -24,7 +24,7 @@
       }
       /* On a computer, show the app in a phone-sized frame. */
       @media (min-width: 600px) and (min-height: 520px) {
-        html { background: #dfe9e1; }
+        html { background: #dfe9e1; overflow: hidden; }
         body {
           max-width: 400px;
           height: min(860px, calc(100% - 32px));
@@ -36,8 +36,6 @@
           box-shadow: 0 20px 60px rgba(28, 43, 34, 0.25);
           transform: translateZ(0);
         }
-        /* Round the screen's own corners, and those of panels that slide up over it. */
-        body > * { clip-path: inset(0 round 36px); }
       }
       /* Phones only show a thin line that fades while scrolling, so hide the browser's scroll bar. Scrolling still works. */
       * { scrollbar-width: none; -ms-overflow-style: none; }
@@ -50,6 +48,6 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-  <script src="/recipes-app/_expo/static/js/web/__expo-metro-runtime-6e3724ee93cf01d4fc4eda69f1d718fc.js" defer></script><script src="/recipes-app/_expo/static/js/web/__common-5c93b2d8f26ef87374bf254111245fe0.js" defer></script><script src="/recipes-app/_expo/static/js/web/entry-632d8c31d65aa114e15baae942f9a47f.js" defer></script>
+  <script src="/recipes-app/_expo/static/js/web/__expo-metro-runtime-6e3724ee93cf01d4fc4eda69f1d718fc.js" defer></script><script src="/recipes-app/_expo/static/js/web/__common-98e77b19466005e769187ddc8b9a60ac.js" defer></script><script src="/recipes-app/_expo/static/js/web/entry-5a62c96ec48cd144d22fe26d274b620f.js" defer></script>
 </body>
 </html>
