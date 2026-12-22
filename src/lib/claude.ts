@@ -180,6 +180,7 @@ const RANK_SCHEMA = {
           prepMinutes: { type: 'integer' },
           cookMinutes: { type: 'integer' },
           calories: { type: 'integer' },
+          protein: { type: 'integer' },
           tip: { type: 'string' },
         },
         required: [
@@ -193,6 +194,7 @@ const RANK_SCHEMA = {
           'prepMinutes',
           'cookMinutes',
           'calories',
+          'protein',
           'tip',
         ],
         additionalProperties: false,
@@ -252,6 +254,7 @@ For each pick give:
 - "servings": how many people the recipe's amounts serve
 - "prepMinutes" and "cookMinutes": realistic hands-on prep time and cooking time (they add up to "minutes")
 - "calories": a rough estimate of calories per serving
+- "protein": a rough estimate of grams of protein per serving, as a whole number
 - "tip": one practical cook's tip for this dish (at most 20 words)`;
 
   const { data: result } = await askForJson<RankResult>(apiKey, [{ type: 'text', text }], RANK_SCHEMA);

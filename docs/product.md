@@ -68,7 +68,7 @@ Every evening, people stand in front of a full-ish fridge and can't think what t
 
 ### Out of scope for now
 - Accounts, sign-in and syncing between phones.
-- Calorie and nutrition tracking.
+- Calorie and nutrition tracking (the recipe page only shows a rough calories and protein estimate per serving).
 - Ordering groceries or delivery.
 - Meal plans for the week.
 - Remembering what is in the fridge between scans (each scan starts fresh).
@@ -220,6 +220,7 @@ The finished visual design for every screen is in the demo: https://williamdmj.g
 | 12 | As a phone user, I want the app to match my light or dark setting. | The system must offer Automatic, Light and Dark appearance. | Text meets WCAG AA contrast in both. | P1, all |
 | 13 | As the owner, I want to use my own Claude API key. | The system must let users paste, save and replace a key, and send them to Settings when a scan needs one. | The key is kept in the phone's secure storage and only sent to Anthropic. | P1 |
 | 14 | As someone showing the app, I want a demo that works without a key or internet. | The system must run with sample photos, ingredients and recipes when built in demo mode. | Runs in a browser (GitHub Pages). | all |
+| 15 | As a home cook, I want to see roughly how filling and nutritious a dish is before I cook it. | The system must show estimated calories and grams of protein per serving, together in one box on the recipe page. | They are rough AI estimates, so screen readers hear "about". | R2 |
 
 ### Open questions
 - Can fridge photos leave the phone in a public release, and what must the privacy notice say? (evidence.md)
