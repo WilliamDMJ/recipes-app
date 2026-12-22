@@ -12,7 +12,7 @@ import { NoteCard, RecipeStats, ServingsStepper, StepTime } from '../../componen
 import { FavoriteButton } from '../../components/FavoriteButton';
 import { ShoppingListButton } from '../../components/ShoppingListButton';
 import { IconButton, Tag, useUiStyles } from '../../components/ui';
-import { notYetOnList } from '../../lib/shoppingList';
+import { itemKey, notYetOnList } from '../../lib/shoppingList';
 import { useShoppingList } from '../../lib/shoppingListStore';
 import { useCooked } from '../../lib/cookedStore';
 import { useFavorites } from '../../lib/favorites';
@@ -43,6 +43,7 @@ export default function RecipeScreen() {
   // Servings picked with the stepper; until then, what the recipe is written for.
   const [servingsPicked, setServings] = useState<number>();
   const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const cookY = useRef(0);
   const cookCard = useRef<HostInstance>(null);
@@ -59,12 +60,12 @@ export default function RecipeScreen() {
 
   const { recipe } = s;
   const saved = isFavorite(recipe.id);
-  const missing = new Set(s.missing.map((m) => m.toLowerCase()));
+  const missing = new Set(s.missing.map(itemKey));
   // The AI can answer 0 servings: treat that like a missing number, or amounts would show Infinity.
   const baseServings = s.servings && s.servings > 0 ? s.servings : 2;
   const servings = servingsPicked ?? baseServings;
   const factor = servings / baseServings;
-  const haveCount = recipe.ingredients.filter((i) => !missing.has(i.name.toLowerCase())).length;
+  const haveCount = recipe.ingredients.filter((i) => !missing.has(itemKey(i.name))).length;
 
   function select() {
     if (!s) return;
@@ -88,11 +89,13 @@ export default function RecipeScreen() {
 
   async function findMore() {
     setFinding(true);
+    setFindError(null);
     try {
       await store.findRecipes();
       router.dismissTo('/recipes');
-    } catch {
-      // Nothing new fits: the list above still shows what's left.
+    } catch (e) {
+      // The list above still shows what's left.
+      setFindError(e instanceof Error ? e.message : 'Couldn’t find more recipes. Try again.');
     } finally {
       setFinding(false);
     }
@@ -173,11 +176,11 @@ export default function RecipeScreen() {
                   You have {haveCount} of {recipe.ingredients.length}
                 </Text>
               </View>
-              <ServingsStepper value={servings} onChange={setServings} />
+              <ServingsStepper value={servings} max={Math.max(12, baseServings)} onChange={setServings} />
             </View>
             <View style={[ui.card, { paddingHorizontal: 16 }]}>
               {recipe.ingredients.map((ing, i) => {
-                const need = missing.has(ing.name.toLowerCase());
+                const need = missing.has(itemKey(ing.name));
                 return (
                   <View
                     key={`${ing.name}-${i}`}
@@ -264,6 +267,7 @@ export default function RecipeScreen() {
               onOpenCooked={() => router.push('/cooked')}
             />
           ) : null}
+          {cookingThis && findError ? <Text style={styles.error}>{findError}</Text> : null}
 
           {recipe.youtubeUrl || recipe.sourceUrl ? (
             <View style={{ gap: 4 }}>
@@ -316,6 +320,7 @@ const useStyles = makeStyles((colors) =>
     },
     title: { fontSize: 24, fontWeight: '800', color: colors.text },
     meta: { fontSize: 14, color: colors.textMuted },
+    error: { fontSize: 14, color: colors.warnText },
     section: { fontSize: 15, fontWeight: '800', color: colors.text },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     body: { fontSize: 15, lineHeight: 22, color: colors.body },

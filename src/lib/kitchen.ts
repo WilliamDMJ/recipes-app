@@ -18,11 +18,11 @@ export type Basic = {
 
 export const BASICS: Basic[] = [
   { name: 'Salt', words: ['salt', 'sea salt', 'table salt'], not: ['salt cod', 'salted butter'] },
-  { name: 'Pepper', words: ['pepper', 'black pepper', 'peppercorn'], not: ['bell pepper', 'red pepper', 'green pepper', 'yellow pepper', 'chilli pepper', 'chili pepper', 'pepper flakes'] },
-  { name: 'Cooking oil', words: ['oil', 'olive oil', 'vegetable oil', 'sunflower oil', 'rapeseed oil', 'canola oil'], not: ['sesame oil', 'truffle oil', 'coconut oil', 'chilli oil'] },
+  { name: 'Pepper', words: ['pepper', 'black pepper', 'peppercorn'], not: ['bell pepper', 'red pepper', 'green pepper', 'yellow pepper', 'chilli pepper', 'chili pepper', 'pepper flakes', 'orange pepper', 'sweet pepper', 'peppers'] },
+  { name: 'Cooking oil', words: ['oil', 'olive oil', 'vegetable oil', 'sunflower oil', 'rapeseed oil', 'canola oil'], not: ['sesame oil', 'sesame seed oil', 'truffle oil', 'coconut oil', 'chilli oil'] },
   { name: 'Butter', words: ['butter', 'unsalted butter', 'salted butter'], not: ['peanut butter', 'butter bean', 'butternut'] },
-  { name: 'Flour', words: ['flour', 'plain flour', 'all-purpose flour', 'self-raising flour'], not: ['cornflour', 'rice flour', 'bread flour'] },
-  { name: 'Sugar', words: ['sugar', 'caster sugar', 'brown sugar', 'granulated sugar'], not: ['icing sugar'] },
+  { name: 'Flour', words: ['flour', 'plain flour', 'all-purpose flour', 'self-raising flour'], not: ['cornflour', 'corn flour', 'rice flour', 'bread flour'] },
+  { name: 'Sugar', words: ['sugar', 'caster sugar', 'brown sugar', 'granulated sugar'], not: ['icing sugar', 'sugar snap'] },
   { name: 'Garlic', words: ['garlic', 'garlic clove'], not: ['garlic bread'] },
   { name: 'Onions', words: ['onion'], not: ['spring onion', 'red onion', 'green onion'] },
   { name: 'Stock cubes', words: ['stock', 'stock cube', 'broth', 'bouillon'] },
@@ -78,7 +78,7 @@ export const DEFAULT_KITCHEN: Kitchen = { basics: DEFAULT_BASICS, appliances: DE
 type Need = { words: string[]; anyOf: Appliance[]; not?: string[] };
 
 const NEEDS: Need[] = [
-  { words: ['oven', 'bake', 'baked', 'baking', 'roast', 'roasted', 'roasting', 'preheat'], anyOf: ['Oven'] },
+  { words: ['oven', 'bake', 'baked', 'baking', 'roast', 'roasted', 'roasting', 'preheat'], anyOf: ['Oven'], not: ['baking powder', 'baking soda'] },
   { words: ['air fryer', 'air-fryer', 'air fry'], anyOf: ['Air fryer', 'Oven'] },
   { words: ['microwave'], anyOf: ['Microwave', 'Hob'] },
   { words: ['grill', 'grilled', 'grilling', 'broil'], anyOf: ['Grill', 'Oven', 'Hob'] },
@@ -122,7 +122,7 @@ export function basicFor(ingredient: string, basics: string[]): string | null {
 
 /** True if the person keeps this ingredient at home (salt, oil...). Water always counts. */
 export function isBasicAtHome(ingredient: string, basics: string[]): boolean {
-  return matches(ingredient, ['water']) || basicFor(ingredient, basics) !== null;
+  return matches(ingredient, ['water'], ['water chestnut', 'coconut water', 'rose water']) || basicFor(ingredient, basics) !== null;
 }
 
 /** The appliances this recipe needs that the person doesn't have, e.g. ["Oven"]. Empty if none. */

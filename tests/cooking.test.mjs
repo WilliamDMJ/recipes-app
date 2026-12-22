@@ -89,3 +89,9 @@ test('says when a recipe was cooked in plain words', () => {
   assert.equal(whenCooked(new Date(2026, 11, 2).getTime(), now), '2 Dec');
   assert.equal(whenCooked(new Date(2025, 5, 2).getTime(), now), '2 Jun 2025');
 });
+
+test('a basic always at home is not missing once it is off the fridge list', () => {
+  const [left] = whatsLeftCanMake([sug('omelette', ['Eggs', 'Butter', 'Cream'])], 'diane', [item('c', 'Eggs')], (n) => n === 'Butter');
+  assert.deepEqual(left.fromFridge, ['Eggs']);
+  assert.deepEqual(left.missing, ['Cream']);
+});

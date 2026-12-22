@@ -58,3 +58,33 @@ test('splits a long paragraph into shorter steps', () => {
   assert.equal(steps.at(-1), 'Short step.');
   assert.equal(steps.slice(0, -1).join(' '), long);
 });
+
+test('a small amount never scales down to nothing', () => {
+  assert.equal(scaleMeasure('½ tsp', 0.25), '⅛ tsp');
+  assert.equal(scaleMeasure('1/4 tsp', 0.25), '⅛ tsp');
+  assert.equal(formatAmount(0), '0');
+});
+
+test('reads mixed amounts, ranges with fractions and thousands whole', () => {
+  assert.equal(scaleMeasure('1-1/2 cups', 2), '3 cups');
+  assert.equal(scaleMeasure('2-2 1/2 cups', 2), '4-5 cups');
+  assert.equal(scaleMeasure('1,000 g', 2), '2000 g');
+  assert.equal(scaleMeasure('1,5 l', 2), '3 l');
+});
+
+test('reads fractions of an hour in a step', () => {
+  assert.equal(stepMinutes('Leave for 1/2 hour.'), 30);
+  assert.equal(stepMinutes('Simmer for 1 1/2 hours.'), 90);
+  assert.equal(stepMinutes('Simmer for 1½ hours.'), 90);
+  assert.equal(stepMinutes('Fry for 3/4 minutes.'), 4, 'means 3 to 4 minutes');
+  assert.equal(stepMinutes('Fry for 10/15 minutes.'), 15);
+});
+
+test('splitting a long paragraph keeps every word', () => {
+  const long =
+    'Preheat the oven to 350°F.Add 1.5 cups of stock (about 10 min.) and stir. ' +
+    'Keep on stirring the pot gently until it is thick and glossy. '.repeat(4).trim();
+  const steps = splitLongSteps([long]);
+  assert.ok(steps.length > 1);
+  assert.equal(steps.join(' '), long);
+});

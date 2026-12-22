@@ -6,6 +6,12 @@ import type { Recipe } from './types';
 // a supporter key from https://www.themealdb.com/api.php
 const BASE = 'https://www.themealdb.com/api/json/v1/1';
 
+const UNREACHABLE = 'Couldn’t reach the recipe collection. Check your internet connection and try again.';
+
+// The number in front of a step: "1.", "2)", "Step 3:", "4 Bake it" or alone on its line. Not an
+// amount or time the step starts with: "30 minutes before serving", "1.5 litres of water".
+const STEP_NUMBER = /^\s*(?:[Ss][Tt][Ee][Pp]\s*\d+[.):]?|\d+(?:[.):](?!\d)|\s*$|\s+(?=[-–]?\s*[A-Z])))\s*/;
+
 type MealSummary = { idMeal: string; strMeal: string; strMealThumb: string };
 type MealFull = Record<string, string | null>;
 
@@ -38,7 +44,7 @@ function toRecipe(m: MealFull): Recipe {
   const steps = splitLongSteps(
     (m.strInstructions ?? '')
       .split(/\r?\n+/)
-      .map((s) => s.replace(/^\s*(step\s*)?\d+[.):]?\s*/i, '').trim())
+      .map((s) => s.replace(STEP_NUMBER, '').trim())
       .filter((s) => s.length > 2),
   );
   return {
@@ -63,7 +69,7 @@ export async function searchRecipeIds(searchTerms: string[]): Promise<string[]> 
   const results = await Promise.allSettled(unique.map((t) => mealsWithIngredient(t)));
   // One failed search is skipped, but if none got through, the recipe collection can't be reached.
   if (results.length > 0 && results.every((r) => r.status === 'rejected')) {
-    throw new Error('Couldn’t reach the recipe collection. Check your internet connection and try again.');
+    throw new Error(UNREACHABLE);
   }
   const lists = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
 
@@ -74,8 +80,9 @@ export async function searchRecipeIds(searchTerms: string[]): Promise<string[]> 
   return [...hits.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
 }
 
-/** Full details for these recipes. Any that fail to load are left out. */
+/** Full details for these recipes. Any that fail to load are left out, unless none could be loaded. */
 export async function loadRecipes(ids: string[]): Promise<Recipe[]> {
-  const recipes = await Promise.all(ids.map((id) => lookupRecipe(id).catch(() => null)));
-  return recipes.filter((r): r is Recipe => r !== null);
+  const results = await Promise.allSettled(ids.map((id) => lookupRecipe(id)));
+  if (results.length > 0 && results.every((r) => r.status === 'rejected')) throw new Error(UNREACHABLE);
+  return results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
 }

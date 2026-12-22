@@ -55,10 +55,19 @@ function StatIcon({ name }: { name: IconName }) {
 }
 
 /** "Serves 2" with − and + buttons, to scale the ingredient amounts. */
-export function ServingsStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+export function ServingsStepper({
+  value,
+  max,
+  onChange,
+}: {
+  value: number;
+  /** The most servings to offer: at least what the recipe is written for. */
+  max: number;
+  onChange: (n: number) => void;
+}) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const step = (delta: number) => onChange(Math.min(12, Math.max(1, value + delta)));
+  const step = (delta: number) => onChange(Math.min(max, Math.max(1, value + delta)));
   return (
     <View style={styles.stepper}>
       <Pressable
@@ -78,11 +87,11 @@ export function ServingsStepper({ value, onChange }: { value: number; onChange: 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="More servings"
-        accessibilityState={{ disabled: value >= 12 }}
-        disabled={value >= 12}
+        accessibilityState={{ disabled: value >= max }}
+        disabled={value >= max}
         onPress={() => step(1)}
         hitSlop={6}
-        style={[styles.stepperButton, value >= 12 && { opacity: 0.4 }]}
+        style={[styles.stepperButton, value >= max && { opacity: 0.4 }]}
       >
         <Feather name="plus" size={16} color={colors.accentDark} />
       </Pressable>

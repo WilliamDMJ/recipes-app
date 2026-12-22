@@ -164,6 +164,8 @@ const useStyles = makeStyles((colors) =>
     addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     input: {
       flex: 1,
+      // Lets the box shrink so the button beside it stays on screen.
+      minWidth: 0,
       height: 48,
       borderRadius: 24,
       backgroundColor: colors.surface,

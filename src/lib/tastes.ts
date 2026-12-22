@@ -74,16 +74,25 @@ const FISH: Group = {
   words: [
     'fish', 'salmon', 'tuna', 'cod', 'haddock', 'anchov*', 'sardine', 'mackerel', 'trout', 'tilapia', 'hake',
     'halibut', 'sea bass', 'bass', 'monkfish', 'pollock', 'herring', 'kipper', 'swordfish', 'snapper',
+    'plaice', 'sole', 'sea bream', 'whiting', 'turbot', 'sprat', 'pilchard', 'whitebait', 'eel', 'caviar', 'dashi',
+    // Made with anchovies.
+    'worcestershire',
   ],
 };
 const SHELLFISH: Group = {
-  words: ['prawn', 'shrimp', 'crab', 'lobster', 'mussel', 'clam', 'squid', 'oyster', 'scallop', 'crayfish', 'langoustine', 'octopus'],
+  words: [
+    'prawn', 'shrimp', 'crab', 'lobster', 'mussel', 'clam', 'squid', 'oyster', 'scallop', 'crayfish', 'langoustine',
+    'octopus', 'shellfish', 'calamari', 'cockle', 'whelk',
+  ],
+  not: ['oyster mushroom'],
 };
 const DAIRY: Group = {
   words: [
     'milk', 'butter', 'cheese', 'cheddar', 'feta', 'parmesan', 'parmigiano', 'mozzarella', 'cream', 'yogurt',
     'yoghurt', 'ghee', 'creme fraiche', 'crème fraîche', 'ricotta', 'mascarpone', 'brie', 'halloumi', 'paneer',
     'gruyere', 'gruyère', 'pecorino', 'gouda', 'stilton', 'camembert', 'custard', 'buttermilk',
+    'gorgonzola', 'roquefort', 'emmental', 'provolone', 'manchego', 'monterey jack', 'fromage frais', 'quark',
+    'kefir', 'whey', 'labneh', 'pesto',
   ],
   not: [
     'coconut milk', 'coconut cream', 'almond milk', 'oat milk', 'soy milk', 'soya milk', 'rice milk',
@@ -91,7 +100,7 @@ const DAIRY: Group = {
     'vegan cheese', 'vegan butter',
   ],
 };
-const EGGS: Group = { words: ['egg', 'mayonnaise', 'mayo', 'meringue', 'aioli'], not: ['eggplant'] };
+const EGGS: Group = { words: ['egg', 'mayonnaise', 'mayo', 'meringue', 'aioli', 'hollandaise'], not: ['eggplant'] };
 const GLUTEN: Group = {
   words: [
     'flour', 'bread', 'pasta', 'spaghetti', 'noodle', 'wheat', 'barley', 'rye', 'couscous', 'breadcrumb',
@@ -99,22 +108,25 @@ const GLUTEN: Group = {
     'fettuccine', 'tagliatelle', 'linguine', 'rigatoni', 'farfalle', 'bulgur', 'semolina', 'biscuit',
     'cracker', 'digestive', 'pitta', 'pita', 'naan', 'baguette', 'brioche', 'croissant', 'bun', 'roll',
     'udon', 'seitan', 'spelt', 'filo', 'puff pastry', 'gnocchi', 'orzo',
+    'vermicelli', 'ravioli', 'tortellini', 'cannelloni', 'pappardelle', 'ciabatta', 'sourdough', 'bagel', 'crouton',
+    'farro', 'freekeh', 'malt', 'teriyaki', 'hoisin',
   ],
   not: [
     'rice flour', 'corn flour', 'cornflour', 'almond flour', 'coconut flour', 'gluten-free', 'gluten free',
-    'rice noodle', 'corn tortilla', 'buckwheat', 'tamari',
+    'rice noodle', 'rice vermicelli', 'corn tortilla', 'buckwheat', 'tamari',
   ],
 };
 const NUTS: Group = {
   words: [
     'almond', 'walnut', 'pecan', 'cashew', 'hazelnut', 'pistachio', 'macadamia', 'pine nut', 'brazil nut',
     'nut', 'praline', 'marzipan', 'frangipane', 'nutella',
+    'chestnut', 'amaretti', 'pesto',
   ],
-  not: ['nutmeg', 'butternut', 'coconut', 'peanut', 'water chestnut'],
+  not: ['nutmeg', 'butternut', 'coconut', 'peanut', 'water chestnut', 'chestnut mushroom'],
 };
 const PEANUTS: Group = { words: ['peanut', 'satay', 'groundnut'] };
-const SOY: Group = { words: ['soy', 'soya', 'tofu', 'edamame', 'miso', 'tempeh', 'tamari'] };
-const SESAME: Group = { words: ['sesame', 'tahini', 'hummus', 'houmous'] };
+const SOY: Group = { words: ['soy', 'soya', 'soybean', 'soyabean', 'tofu', 'edamame', 'miso', 'tempeh', 'tamari', 'teriyaki', 'hoisin'] };
+const SESAME: Group = { words: ['sesame', 'tahini', 'hummus', 'houmous', 'halva', "za'atar", 'zaatar'] };
 const HONEY: Group = { words: ['honey'] };
 
 /** What each diet leaves out. Vegan also leaves out honey. */
@@ -160,12 +172,14 @@ function inGroup(text: string, group: Group): boolean {
   return group.words.some((w) => hasWord(t, w));
 }
 
-/** Singular-ish form so "Mushrooms" also matches "mushroom". */
-function stem(word: string): string {
+/** Forms of a word to look for, so "Mushrooms" also matches "mushroom" and "Anchovies" matches "anchovy". */
+function forms(word: string): string[] {
   const w = word.trim().toLowerCase();
-  if (w.length > 4 && w.endsWith('oes')) return w.slice(0, -2);
-  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
-  return w;
+  if (w.length > 4 && w.endsWith('ies')) return [w.slice(0, -1), w.slice(0, -2), `${w.slice(0, -3)}y`];
+  if (w.length > 4 && /(o|ch|sh|x|ss)es$/.test(w)) return [w.slice(0, -1), w.slice(0, -2)];
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return [w.slice(0, -1)];
+  if (w.length > 2 && /[^aeiou]y$/.test(w)) return [w, `${w.slice(0, -1)}ie`];
+  return w ? [w] : [];
 }
 
 /** Why a recipe doesn't fit, e.g. "Vegetarian" or "Has mushrooms"; null if it fits. */
@@ -189,8 +203,7 @@ export function whyNotForYou(recipe: Recipe, tastes: Tastes): string | null {
   // "Olives" shouldn't hide every recipe cooked in olive oil.
   const haystack = normalize([recipe.name, ...texts].join(' , ')).replaceAll('olive oil', ' ');
   for (const dislike of tastes.dislikes) {
-    const word = stem(dislike);
-    if (word && hasWord(haystack, word)) return `Has ${dislike.toLowerCase()}`;
+    if (forms(dislike).some((word) => hasWord(haystack, word))) return `Has ${dislike.toLowerCase()}`;
   }
   return null;
 }
@@ -205,6 +218,7 @@ export function isFavouriteCuisine(recipe: Recipe, tastes: Tastes): boolean {
 
 /**
  * Hides suggestions that don't fit, and moves favourite cuisines up.
+ * Recipes that use up food to eat soon stay first (see putUseItUpFirst).
  * A favourite counts as one fewer missing ingredient, so it beats an equal match
  * (or one with one fewer missing), but not a recipe you can make with much less shopping.
  */
@@ -213,10 +227,10 @@ export function applyTastes(suggestions: Suggestion[], tastes: Tastes): { shown:
   const shown = kept
     .map((s, index) => {
       const favourite = isFavouriteCuisine(s.recipe, tastes) ? 1 : 0;
-      return { s, index, favourite, key: s.missing.length - favourite };
+      return { s, index, favourite, usesUp: s.usesUp?.length ?? 0, key: s.missing.length - favourite };
     })
     // On a tie the favourite goes first, then the original order.
-    .sort((a, b) => a.key - b.key || b.favourite - a.favourite || a.index - b.index)
+    .sort((a, b) => b.usesUp - a.usesUp || a.key - b.key || b.favourite - a.favourite || a.index - b.index)
     .map(({ s }) => s);
   return { shown, hidden: suggestions.length - kept.length };
 }
