@@ -60,7 +60,12 @@ function toRecipe(m: MealFull): Recipe {
  */
 export async function searchRecipeIds(searchTerms: string[]): Promise<string[]> {
   const unique = [...new Set(searchTerms.map((t) => t.trim()).filter(Boolean))];
-  const lists = await Promise.all(unique.map((t) => mealsWithIngredient(t).catch(() => [])));
+  const results = await Promise.allSettled(unique.map((t) => mealsWithIngredient(t)));
+  // One failed search is skipped, but if none got through, the recipe collection can't be reached.
+  if (results.length > 0 && results.every((r) => r.status === 'rejected')) {
+    throw new Error('Couldn’t reach the recipe collection. Check your internet connection and try again.');
+  }
+  const lists = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
 
   const hits = new Map<string, number>();
   for (const list of lists) for (const meal of list) hits.set(meal.idMeal, (hits.get(meal.idMeal) ?? 0) + 1);

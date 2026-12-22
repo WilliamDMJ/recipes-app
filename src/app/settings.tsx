@@ -31,7 +31,8 @@ export default function SettingsScreen() {
   const account = useAccount();
 
   useEffect(() => {
-    getApiKey().then((k) => setKey(k ?? ''));
+    // Don't overwrite a key typed before the saved one finished loading.
+    getApiKey().then((k) => setKey((typed) => typed || (k ?? '')));
   }, []);
 
   async function save() {
