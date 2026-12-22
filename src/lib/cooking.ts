@@ -34,12 +34,14 @@ export function putBack(
 /**
  * The other recipes, checked against what's left: anything they used that is gone now moves to
  * "missing". Recipes that no longer use anything from the fridge are dropped. Best first: fewest
- * missing, then the ones that use the most of what's left.
+ * missing, then the ones that use the most of what's left. `atHome` says which foods are basics the
+ * person always has (from Settings), which are never missing.
  */
 export function whatsLeftCanMake(
   suggestions: readonly Suggestion[],
-  cookedId: string,
+  cookedId: string | undefined,
   left: readonly Ingredient[],
+  atHome: (name: string) => boolean = () => false,
 ): Suggestion[] {
   const stillHave = (name: string) => left.some((i) => same(i.name, name));
   return suggestions
@@ -48,7 +50,7 @@ export function whatsLeftCanMake(
       const fromFridge = s.fromFridge.filter(stillHave);
       const gone = s.fromFridge.filter((n) => !stillHave(n));
       if (gone.length === 0) return { s, order };
-      const missing = [...s.missing, ...gone.filter((g) => !s.missing.some((m) => same(m, g)))];
+      const missing = [...s.missing, ...gone.filter((g) => !atHome(g) && !s.missing.some((m) => same(m, g)))];
       const usesUp = s.usesUp?.filter(stillHave);
       return { s: { ...s, fromFridge, missing, usesUp }, order };
     })

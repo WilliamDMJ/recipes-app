@@ -36,8 +36,8 @@ export default function RecipesScreen() {
   const list = useRef<FlatList<Suggestion>>(null);
   const forYou = applyTastes(suggestions, tastes);
   const shown = forYou.shown.filter((s) => matches(s, filter));
-  // Only offer "Uses up food" when some recipe does.
-  const filters = FILTERS.filter((f) => f !== 'Uses up food' || suggestions.some((s) => s.usesUp?.length));
+  // Only offer "Uses up food" when some recipe does, or when it is on, so it can be seen and changed.
+  const filters = FILTERS.filter((f) => f !== 'Uses up food' || f === filter || suggestions.some((s) => s.usesUp?.length));
   const refreshLabel = moreRecipes ? 'Show 10 new recipes' : 'Start again from the best ones';
 
   // Swaps the recipes on screen for 10 new ones with the same ingredients.

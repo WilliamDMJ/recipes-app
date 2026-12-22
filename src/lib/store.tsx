@@ -8,7 +8,7 @@ import { guessCategory } from './guessCategory';
 import { loadRecipes, searchRecipeIds } from './mealdb';
 import { restoredPhotos, toSaved } from './savedFridge';
 import { hasUnseen, nextUnseen, RECIPES_PER_BATCH } from './recipeBatches';
-import { dropBasicsFromMissing, fitsAppliances } from './kitchen';
+import { dropBasicsFromMissing, fitsAppliances, isBasicAtHome } from './kitchen';
 import { useKitchen } from './kitchenStore';
 import { fitsTastes, hasAnyTastes } from './tastes';
 import { useTastes } from './tastesStore';
@@ -174,6 +174,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [loaded, photos, scannedPhotoIds, ingredients]);
 
   const addPhotos = useCallback((photos: Photo[]) => {
+    // Nothing picked: the fridge is still the one from last time.
+    if (photos.length === 0) return;
     setState((s) => ({ ...s, photos: [...s.photos, ...photos], restoredAt: null }));
   }, []);
 
@@ -269,11 +271,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ids: [],
   });
 
+  const atHome = useCallback((name: string) => isBasicAtHome(name, kitchen.basics), [kitchen.basics]);
+
   /** The next (up to) 10 recipes nobody has seen yet. */
   const pickBatch = useCallback(
     async (seen: string[]): Promise<Batch> => {
       if (DEMO) {
-        const all = pool.current.demo;
+        // The samples were matched when the search ran: check them against what's in the fridge now.
+        const all = putUseItUpFirst(
+          whatsLeftCanMake(pool.current.demo, undefined, state.ingredients, atHome),
+          state.ingredients,
+        );
         const batch = nextUnseen(all, seen, recipeId, RECIPES_PER_BATCH);
         const nowSeen = [...seen, ...batch.map(recipeId)];
         return {
@@ -323,7 +331,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       return { batch: [], seen: nowSeen, more: false, anyFitTastes };
     },
-    [state.ingredients, kitchen, tastes],
+    [state.ingredients, kitchen, tastes, atHome],
+  );
+
+  /** The batch, checked again if food left the fridge list (cooked or removed) while it was being picked. */
+  const forFridgeNow = useCallback(
+    (batch: Suggestion[], now: State) =>
+      state.ingredients.every((i) => now.ingredients.some((n) => n.id === i.id))
+        ? batch
+        : whatsLeftCanMake(batch, now.cooking?.suggestion.recipe.id, now.ingredients, atHome),
+    [state.ingredients, atHome],
   );
 
   const findRecipes = useCallback(async () => {
@@ -356,13 +373,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (batch.length === 0) throw new Error('No good matches found. Try adding a few more ingredients.');
     setState((s) => ({
       ...s,
-      suggestions: batch,
+      suggestions: forFridgeNow(batch, s),
       seenRecipeIds: seen,
       moreRecipes: more,
       // A new search is for what's in the fridge now, so the last cook can't be undone here any more.
       cooking: null,
     }));
-  }, [state.ingredients, kitchen, pickBatch]);
+  }, [state.ingredients, kitchen, pickBatch, forFridgeNow]);
 
   const refreshRecipes = useCallback(async () => {
     // Once every recipe has been shown, go round again from the best ones.
@@ -376,11 +393,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     setState((s) => ({
       ...s,
-      suggestions: batch,
+      suggestions: forFridgeNow(batch, s),
       seenRecipeIds: seen,
       moreRecipes: more,
     }));
-  }, [state.moreRecipes, state.seenRecipeIds, pickBatch]);
+  }, [state.moreRecipes, state.seenRecipeIds, pickBatch, forFridgeNow]);
 
   const selectRecipe = useCallback((chosen: Suggestion, at: number) => {
     setState((s) => {
@@ -390,7 +407,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return {
         ...s,
         ingredients,
-        suggestions: whatsLeftCanMake(s.suggestions, chosen.recipe.id, ingredients),
+        suggestions: whatsLeftCanMake(s.suggestions, chosen.recipe.id, ingredients, atHome),
         cooking: {
           suggestion: chosen,
           at,
@@ -399,7 +416,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         },
       };
     });
-  }, []);
+  }, [atHome]);
 
   const putBackUsed = useCallback((id: string) => {
     setState((s) => {
@@ -410,11 +427,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return {
         ...s,
         ingredients,
-        suggestions: whatsLeftCanMake(c.before.suggestions, c.suggestion.recipe.id, ingredients),
+        suggestions: whatsLeftCanMake(c.before.suggestions, c.suggestion.recipe.id, ingredients, atHome),
         cooking: { ...c, removed: c.removed.filter((i) => i.id !== id) },
       };
     });
-  }, []);
+  }, [atHome]);
 
   const unselectRecipe = useCallback(() => {
     setState((s) =>

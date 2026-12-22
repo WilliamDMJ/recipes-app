@@ -3,21 +3,25 @@
 
 const FRACTIONS: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
 
-// A leading amount: "2", "1.5", "1/2", "1 1/2", "1½", "½", "2-3".
-const AMOUNT =
-  /^(?:(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:[.,]\d+)?)(?:\s*([¼½¾⅓⅔⅛]))?|([¼½¾⅓⅔⅛]))(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?/;
+// One amount: "2", "1.5", "1/2", "1 1/2", "1-1/2", "1½", "½".
+const ONE = '\\d+[\\s-]+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?(?:\\s*[¼½¾⅓⅔⅛])?|[¼½¾⅓⅔⅛]';
+// A leading amount, or a range: "2-3", "2 to 2 1/2".
+const AMOUNT = new RegExp(`^(${ONE})(?:\\s*(?:-|–|to)\\s*(${ONE}))?`);
 
-const num = (s: string) => Number(s.replace(',', '.'));
+function num(s: string): number {
+  const fraction = s.match(/^(?:(\d+)[\s-]+)?(\d+)\/(\d+)$/);
+  if (fraction) return Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+  const glyph = FRACTIONS[s.slice(-1)];
+  if (glyph) return Number(s.slice(0, -1).trim().replace(',', '.')) + glyph;
+  // "1,000" is a thousand, "1,5" is one and a half.
+  return Number(/^[1-9]\d{0,2},\d{3}$/.test(s) ? s.replace(',', '') : s.replace(',', '.'));
+}
 
 function parseAmount(measure: string): { value: number; upper?: number; length: number } | null {
   const m = measure.match(AMOUNT);
   if (!m) return null;
-  const [all, mixedWhole, mixedNum, mixedDen, fracNum, fracDen, plain, plainGlyph, glyph, upper] = m;
-  let value = 0;
-  if (mixedWhole) value = num(mixedWhole) + num(mixedNum) / num(mixedDen);
-  else if (fracNum) value = num(fracNum) / num(fracDen);
-  else if (plain) value = num(plain) + (plainGlyph ? FRACTIONS[plainGlyph] : 0);
-  else if (glyph) value = FRACTIONS[glyph];
+  const [all, amount, upper] = m;
+  const value = num(amount);
   if (!value || !Number.isFinite(value)) return null;
   return { value, upper: upper ? num(upper) : undefined, length: all.length };
 }
@@ -28,7 +32,8 @@ export function formatAmount(n: number): string {
   const whole = Math.floor(n);
   const rest = n - whole;
   const nice: [number, string][] = [
-    [0, ''],
+    // A small amount never rounds down to nothing: "½ tsp" for a quarter of the people is "⅛ tsp".
+    whole === 0 && n > 0 ? [0.125, '⅛'] : [0, ''],
     [0.25, '¼'],
     [1 / 3, '⅓'],
     [0.5, '½'],
@@ -81,8 +86,14 @@ function fixPlural(rest: string, amount: number): string {
 /** How long a step says it takes, in minutes, e.g. "Bake for 20-25 minutes" → 25. Undefined if it doesn't say. */
 export function stepMinutes(step: string): number | undefined {
   let best: number | undefined;
+  // "1/2 hour", "1 1/2 hours" and "1½ hours" as decimals. "3/4 minutes" is left: it means 3 to 4.
+  const text = step
+    .replace(/(?:(\d+)[\s-])?\b([13])\/([24])(?=\s*(hours?|hrs?|minutes?|mins?)\b)/gi, (all, whole, n, d, unit) =>
+      whole || /^h/i.test(unit) ? String(Number(whole ?? 0) + Number(n) / Number(d)) : all,
+    )
+    .replace(/(?:(\d+)\s?)?([¼½¾⅓⅔⅛])/g, (_, whole, glyph) => String(Number(whole ?? 0) + FRACTIONS[glyph]));
   const re = /(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|minutes?|mins?)\b/gi;
-  for (const m of step.matchAll(re)) {
+  for (const m of text.matchAll(re)) {
     const n = Number(m[2] ?? m[1]);
     const minutes = /^h/i.test(m[3]) ? n * 60 : n;
     best = (best ?? 0) + minutes;
@@ -105,7 +116,7 @@ export function formatMinutes(minutes: number): string {
 export function splitLongSteps(steps: string[], maxLength = 260): string[] {
   return steps.flatMap((step) => {
     if (step.length <= maxLength) return [step];
-    const sentences = step.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g)?.map((s) => s.trim()).filter(Boolean) ?? [step];
+    const sentences = step.match(/[\s\S]+?(?:[.!?]+(?=\s|$)|$)/g)?.map((s) => s.trim()).filter(Boolean) ?? [step];
     const out: string[] = [];
     let current = '';
     for (const s of sentences) {

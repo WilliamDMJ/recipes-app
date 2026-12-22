@@ -67,8 +67,10 @@ export function mergeScanned(list: Ingredient[], found: Omit<Ingredient, 'id'>[]
  */
 export function applyAnswer(list: Ingredient[], id: string, answer: Guess): Ingredient[] {
   const item = list.find((i) => i.id === id);
-  if (!item) return list;
-  const duplicate = list.find((i) => i.id !== id && sameName(i.name, answer.name));
+  // Already answered, e.g. a tap while the AI was still reading what they typed: the first answer stays.
+  if (!item?.unsure) return list;
+  // Another item still being asked about may turn out to be something else, so it is not the same yet.
+  const duplicate = list.find((i) => i.id !== id && !i.unsure && sameName(i.name, answer.name));
   if (duplicate) {
     return list
       .filter((i) => i.id !== id)

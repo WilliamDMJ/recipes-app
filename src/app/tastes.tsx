@@ -38,14 +38,15 @@ function TastesForm() {
     });
   }
 
-  function addDislike(name: string) {
+  function withDislike(d: Tastes, name: string): Tastes {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    setDraft((d) =>
-      d.dislikes.some((x) => x.toLowerCase() === trimmed.toLowerCase())
-        ? d
-        : { ...d, dislikes: [...d.dislikes, trimmed] },
-    );
+    if (!trimmed || d.dislikes.some((x) => x.toLowerCase() === trimmed.toLowerCase())) return d;
+    return { ...d, dislikes: [...d.dislikes, trimmed] };
+  }
+
+  function addDislike(name: string) {
+    if (!name.trim()) return;
+    setDraft((d) => withDislike(d, name));
     setDislikeText('');
   }
 
@@ -55,7 +56,8 @@ function TastesForm() {
   }
 
   function done() {
-    saveTastes(draft);
+    // A food typed but not added with + yet counts too.
+    saveTastes(withDislike(draft, dislikeText));
     leave();
   }
 
@@ -241,6 +243,8 @@ const useStyles = makeStyles((colors) =>
     inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' },
     input: {
       flex: 1,
+      // Lets the box shrink so the button beside it stays on screen.
+      minWidth: 0,
       height: 46,
       borderRadius: 14,
       backgroundColor: colors.background,

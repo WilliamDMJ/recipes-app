@@ -52,3 +52,16 @@ test('typed answers are tidied into a name', () => {
   assert.equal(guessFromText('hummus', fallback, none).category, 'Dairy & eggs');
   assert.equal(guessFromText('  ', fallback, none), null);
 });
+
+test('two unsure items that swap names are both kept', () => {
+  let list = [item('1', 'Yogurt', unsure('Sour cream')), item('2', 'Sour cream', unsure('Yogurt'))];
+  list = applyAnswer(list, '1', dairy('Sour cream'));
+  assert.equal(unsureItems(list).length, 1, 'the second is still asked about');
+  list = applyAnswer(list, '2', dairy('Yogurt'));
+  assert.deepEqual(list.map((i) => i.name), ['Sour cream', 'Yogurt']);
+});
+
+test('a late second answer does not replace the first', () => {
+  const list = applyAnswer([item('1', 'Feta', unsure('Tofu'))], '1', dairy('Tofu'));
+  assert.equal(applyAnswer(list, '1', dairy('Halloumi'))[0].name, 'Tofu');
+});

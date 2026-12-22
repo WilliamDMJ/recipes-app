@@ -81,3 +81,31 @@ test('summary', () => {
     'Vegetarian · No nuts · 1 dislike · Loves Italian',
   );
 });
+
+test('dislikes match other plurals both ways', () => {
+  const has = (dislike, food) => whyNotForYou(recipe('Dish', [food]), tastes({ dislikes: [dislike] })) !== null;
+  assert.ok(has('Anchovies', 'Anchovy Fillet'));
+  assert.ok(has('Cherry', 'Cherries'));
+  assert.ok(has('Radishes', 'Radish'));
+  assert.ok(has('Chillies', 'Chilli Powder'));
+  assert.ok(has('Tomatoes', 'Tomato'));
+  assert.ok(!has('Peas', 'Pear'));
+});
+
+test('recipes that use up food stay first', () => {
+  const soup = { ...suggestion(recipe('Soup', ['Spinach']), 2), usesUp: ['Spinach'] };
+  const { shown } = applyTastes([soup, suggestion(omelette, 0)], NO_TASTES);
+  assert.deepEqual(shown.map((s) => s.recipe.name), ['Soup', 'Omelette']);
+});
+
+test('allergies catch foods whose name does not say it', () => {
+  const contains = (allergy, food) => whyNotForYou(recipe('Dish', [food]), tastes({ allergies: [allergy] })) !== null;
+  for (const [allergy, food] of [
+    ['Nuts', 'Chestnuts'], ['Nuts', 'Basil Pesto'], ['Soy', 'Soybeans'], ['Soy', 'Teriyaki Sauce'],
+    ['Fish', 'Worcestershire Sauce'], ['Fish', 'Plaice'], ['Shellfish', 'Calamari'], ['Dairy', 'Gorgonzola'],
+    ['Gluten', 'Hoisin Sauce'], ['Gluten', 'Ciabatta'], ['Eggs', 'Hollandaise'], ['Sesame', "Za'atar"],
+  ]) assert.ok(contains(allergy, food), `${food} has ${allergy}`);
+  for (const [allergy, food] of [
+    ['Nuts', 'Chestnut Mushrooms'], ['Nuts', 'Water Chestnuts'], ['Shellfish', 'Oyster Mushrooms'], ['Gluten', 'Rice Vermicelli'],
+  ]) assert.ok(!contains(allergy, food), `${food} is fine without ${allergy}`);
+});

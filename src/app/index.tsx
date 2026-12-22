@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,13 +34,19 @@ export default function FridgeScreen() {
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState<{ message: string; needsKey: boolean } | null>(null);
 
+  // How often "Clear all" was tapped: a scan or search from before it has nothing left to show.
+  const clears = useRef(0);
+
   function scan(photos: Photo[]) {
     if (photos.length === 0) return;
+    const startedAt = clears.current;
     setScanning((n) => n + 1);
     setError(null);
     store
       .scanPhotos(photos)
-      .catch((e: unknown) => setError(toError(e)))
+      .catch((e: unknown) => {
+        if (clears.current === startedAt) setError(toError(e));
+      })
       .finally(() => setScanning((n) => n - 1));
   }
 
@@ -84,13 +90,14 @@ export default function FridgeScreen() {
   }
 
   async function findRecipes() {
+    const startedAt = clears.current;
     setFinding(true);
     setError(null);
     try {
       await store.findRecipes();
-      router.push('/recipes');
+      if (clears.current === startedAt) router.push('/recipes');
     } catch (e) {
-      setError(toError(e));
+      if (clears.current === startedAt) setError(toError(e));
     } finally {
       setFinding(false);
     }
@@ -180,6 +187,7 @@ export default function FridgeScreen() {
       <ClearAllSheet
         visible={confirmClear}
         onClear={() => {
+          clears.current += 1;
           setConfirmClear(false);
           setError(null);
           store.clearAll();
@@ -425,7 +433,8 @@ function IngredientList({ onAsk }: { onAsk: (id: string) => void }) {
         <Text style={styles.muted}>Tap a food to mark it to use soon.</Text>
       ) : null}
 
-      {ingredients.length > 6 ? (
+      {/* A search in use stays open on a short list, so it can still be cleared. */}
+      {ingredients.length > 6 || search ? (
         <View style={styles.search}>
           <Feather name="search" size={18} color={colors.textMuted} />
           <TextInput
@@ -730,19 +739,21 @@ const useStyles = makeStyles((colors) =>
       backgroundColor: colors.surface,
       paddingHorizontal: 16,
     },
-    searchInput: { flex: 1, fontSize: 16, color: colors.text },
+    searchInput: { flex: 1, minWidth: 0, fontSize: 16, color: colors.text },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      height: 44,
+      // A long name wraps, so the remove button stays on screen.
+      maxWidth: '100%',
+      minHeight: 44,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       paddingRight: 6,
     },
-    chipText: { fontSize: 15, fontWeight: '700', color: colors.text },
-    chipMain: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 16 },
+    chipText: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: colors.text },
+    chipMain: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 16 },
     chipUnsure: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentBorder },
     chipSoon: { backgroundColor: colors.soonBg, borderWidth: 1.5, borderColor: colors.soonBorder },
     chipX: {

@@ -59,6 +59,8 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             onPress={() => {
               account.signOut();
+              // Close the screens underneath too, so going back doesn't return to the app after logging out.
+              if (router.canDismiss()) router.dismissAll();
               router.replace('/welcome');
             }}
             hitSlop={8}

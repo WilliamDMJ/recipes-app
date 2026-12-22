@@ -151,6 +151,8 @@ const useStyles = makeStyles((colors) =>
     choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     choice: {
       flexGrow: 1,
+      // A long name wraps instead of running off the panel.
+      maxWidth: '100%',
       minHeight: 54,
       alignItems: 'center',
       justifyContent: 'center',

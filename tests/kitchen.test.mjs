@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dropBasicsFromMissing, isBasicAtHome, missingAppliances } from '../src/lib/kitchen.ts';
+import { DEFAULT_BASICS, dropBasicsFromMissing, isBasicAtHome, missingAppliances } from '../src/lib/kitchen.ts';
 
 const recipe = (name, steps) => ({ id: name, name, imageUrl: '', category: '', cuisine: '', ingredients: [], steps });
 
@@ -48,4 +48,16 @@ test('grilling works with an oven or a pan', () => {
 test('basics are dropped from the missing list', () => {
   const [s] = dropBasicsFromMissing([{ recipe: recipe('x', []), fromFridge: [], missing: ['Salt', 'Feta'], minutes: 1, difficulty: 'Easy', why: '' }], ['Salt']);
   assert.deepEqual(s.missing, ['Feta']);
+});
+
+test('foods that only contain the name of a basic are not basics', () => {
+  for (const food of ['Corn Flour', 'Sesame Seed Oil', 'Sugar Snap Peas', 'Water Chestnuts', 'Coconut water', 'Peppers', 'Sweet pepper'])
+    assert.equal(isBasicAtHome(food, DEFAULT_BASICS), false, food);
+  for (const food of ['Peppercorns', 'Boiling water', 'Caster sugar'])
+    assert.equal(isBasicAtHome(food, DEFAULT_BASICS), true, food);
+});
+
+test('baking powder does not need an oven', () => {
+  const r = recipe('Pancakes', ['Whisk the flour and baking powder.', 'Fry in a pan.']);
+  assert.deepEqual(missingAppliances(r, ['Hob']), []);
 });

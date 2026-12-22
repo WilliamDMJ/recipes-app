@@ -25,6 +25,8 @@ export function itemKey(name: string): string {
     .replace(/[^a-z0-9 ]+/g, ' ')
     .split(' ')
     .filter(Boolean);
+  // A name in another alphabet, e.g. "Молоко": use it as it is.
+  if (words.length === 0) return /\p{L}/u.test(name) ? name.trim().toLowerCase() : '';
   const last = words.pop() ?? '';
   return [...words, singular(last)].join(' ');
 }

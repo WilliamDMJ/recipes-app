@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -59,6 +59,7 @@ export default function WelcomeScreen() {
   /** How far the logo and name sit below their place at the top, to look centred. */
   const [offset] = useState(() => new Animated.Value(0));
   const [screenHeight, setScreenHeight] = useState(0);
+  const movedOn = useRef(false);
   const [hero, setHero] = useState<{ y: number; height: number } | null>(null);
 
   /**
@@ -67,6 +68,9 @@ export default function WelcomeScreen() {
    * starting from what this phone already has saved.
    */
   function next(signedUp = false) {
+    // Only once: a button here also ends the wait below, and a second move would reset the next screen.
+    if (movedOn.current) return;
+    movedOn.current = true;
     if (signedUp) {
       tastes.restartSetup();
       kitchen.restartSetup();
