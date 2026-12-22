@@ -5,7 +5,10 @@ import { makeStyles } from '../theme';
 import { Pressable } from './Pressable';
 import { IconButton } from './ui';
 
-/** A small panel that slides up from the bottom. Tapping the dimmed screen behind it closes it. */
+/**
+ * A small panel that slides up from the bottom. The screen behind stays
+ * bright (William's choice), so a line and a soft shadow set the panel apart. Tapping outside closes it.
+ */
 export function BottomSheet({
   visible,
   title,
@@ -56,11 +59,15 @@ export function BottomSheet({
 
 const useStyles = makeStyles((colors) =>
   StyleSheet.create({
-    wrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+    wrap: { flex: 1, justifyContent: 'flex-end' },
     sheet: {
       maxHeight: '85%',
       // The page colour, so the white buttons and rows inside stand out.
       backgroundColor: colors.background,
+      borderWidth: 1.5,
+      borderBottomWidth: 0,
+      borderColor: colors.accentBorder,
+      boxShadow: `0 -6px 24px ${colors.overlay}`,
       borderTopLeftRadius: 28,
       borderTopRightRadius: 28,
       paddingHorizontal: 20,

@@ -36,7 +36,7 @@ Use `const { colors } = useTheme()` or `makeStyles((colors) => …)`.
 | `alarm` | `#A8362B` | `#C2453A` | A ringing timer |
 | `soonBg` / `soonBorder` / `soonText` | `#FFF4DE` / `#E9B65C` / `#7A4E00` | `#33290F` / `#9C7530` / `#F2C36B` | "Use it up first" |
 | `favorite` | `#E0475B` | `#F0657A` | Filled heart |
-| `overlay` | `rgba(28,43,34,.4)` | `rgba(0,0,0,.6)` | Dim behind bottom sheets |
+| `overlay` | `rgba(28,43,34,.4)` | `rgba(0,0,0,.6)` | Dim behind the Clear all and Add item sheets, and the shadow of `BottomSheet` |
 
 ### Food icon colours
 Each food gets a simple MaterialCommunityIcons icon in its own food colour, on a pale tile of the same colour (colour + `1F` alpha). Defined in `src/lib/foodIcon.ts`: red `#D64545`, orange `#E07B24`, yellow `#C99A0E`, green `#3E9B4F`, brown `#9A6B3F`, blue `#3B82C4`, purple `#8E4FB5`, pink `#D45D79`, grey `#6B7A70`. No emoji.
@@ -80,7 +80,7 @@ All in `src/components/`. Use these before writing a new one.
 | `FavoriteButton` | `FavoriteButton.tsx` | Heart that pops when saved | Save a recipe |
 | `AddToListButton` | `AddToListButton.tsx` | Button that flies items to the cart | Add missing items to the shopping list |
 | `ShoppingListButton` | `ShoppingListButton.tsx` | Cart icon with a count badge | Header shortcut to the list |
-| `BottomSheet` | `BottomSheet.tsx` | Panel that slides up, with a title, a Close button and a dimmed screen behind | One small task or detail at a time |
+| `BottomSheet` | `BottomSheet.tsx` | Panel that slides up, with a title and a Close button. The screen behind is not dimmed; an outline and soft shadow set it apart | One small task or detail at a time |
 | `FridgeNotes` | `FridgeNotes.tsx` | One row with "2 questions" and "3 to use soon" | Above the food list, so the list stays in view |
 | `QuickCheckSheet` | `QuickCheck.tsx` | "What is this?" with choices, one item at a time | Unsure scan items |
 | `UseItUpSheet` | `UseItUpSheet.tsx` | The food to eat first, why, and "It's fine" | Opened from "3 to use soon" |
