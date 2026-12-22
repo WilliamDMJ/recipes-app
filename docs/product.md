@@ -85,9 +85,9 @@ Every evening, people stand in front of a full-ish fridge and can't think what t
 Peekachef
 ├── Your fridge (home)
 │   ├── Photos (several per scan)
-│   ├── Use it up first
-│   ├── Quick check (unsure items)
-│   └── Ingredient list (grouped by type, filter, search)
+│   ├── "2 questions" button    ──► Quick check panel (unsure items, one at a time)
+│   ├── "3 to use soon" button  ──► Use it up first panel
+│   └── Ingredient list (grouped by type, search)
 ├── Recipes for you
 │   └── Recipe
 │       ├── From your fridge / Missing  ──► Shopping list
@@ -147,8 +147,9 @@ flowchart TD
 | H1 | Welcome | `src/app/index.tsx` | Take photo |
 | H2 | Scanning | `src/app/index.tsx` | (wait, or add photos) |
 | H3 | Your fridge list | `src/app/index.tsx` | Find recipes |
-| H3.1 | Quick check card | `src/components/QuickCheck.tsx` | Pick an answer |
+| H3.1 | Quick check panel | `src/components/QuickCheck.tsx` | Pick an answer |
 | H3.2 | Add an item sheet | `src/app/index.tsx` | Add |
+| H3.3 | Use it up first panel | `src/components/UseItUpSheet.tsx` | It's fine |
 | R1 | Recipes for you | `src/app/recipes.tsx` | Open a recipe |
 | R2 | Recipe | `src/app/recipe/[id].tsx` | Start cooking |
 | C1 | Cooking: ingredient checklist | `src/app/cook/[id].tsx` | Start cooking |
@@ -168,15 +169,15 @@ A single stack (no tab bar), because the app is one straight path: photo, list, 
 ┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
 │ ♥          ⚙     │     │ ↺  Your fridge  ⚙│     │ ‹ Recipes for you♥│     │ ‹            ♥   │
 │                  │     │ [ph][ph][ph][ + ]│     │┌────────────────┐│     │██████████████████│
-│   [ logo ]       │     │┌ Use it up first┐│     ││██ dish photo ██││     │██ big dish photo █│
-│   Peekachef      │     ││ spinach, milk  ││     ││ Name  25m Easy ││     │██████████████████│
-│                  │     │└────────────────┘│     ││ ✓egg ✓milk ✗x  ││     │ Name             │
-│ What's for       │     │┌ Is this X or Y?┐│     │└────────────────┘│     │ 25 min · Easy    │
-│ dinner? Ask your │     ││ [X] [Y] [other]││     │┌────────────────┐│     │[ Start cooking  ]│
-│ fridge.          │     │└────────────────┘│     ││██ dish photo ██││     │ From your fridge │
-│                  │     │(All)(Produce)(…) │     ││ …              ││     │ ✓egg ✗cream [+🛒]│
-│                  │     │🔍 search         │     │└────────────────┘│     │ Ingredients      │
-│[  Take photo    ]│     │🥕 Carrot       ✕ │     │ 2 hidden by your │     │ Steps 1 2 3 …    │
+│   [ logo ]       │     │(? 2 questions)   │     ││██ dish photo ██││     │██ big dish photo █│
+│   Peekachef      │     │(◷ 3 to use soon) │     ││ Name  25m Easy ││     │██████████████████│
+│                  │     │🔍 search         │     ││ ✓egg ✓milk ✗x  ││     │ Name             │
+│ What's for       │     │PRODUCE           │     │└────────────────┘│     │ 25 min · Easy    │
+│ dinner? Ask your │     │(Carrot)(Lemon)   │     │┌────────────────┐│     │[ Start cooking  ]│
+│ fridge.          │     │DAIRY & EGGS      │     ││██ dish photo ██││     │ From your fridge │
+│                  │     │(? Feta)(Milk)    │     ││ …              ││     │ ✓egg ✗cream [+🛒]│
+│                  │     │(Butter)          │     │└────────────────┘│     │ Ingredients      │
+│[  Take photo    ]│     │                  │     │ 2 hidden by your │     │ Steps 1 2 3 …    │
 │[Choose from phot]│     │[  Find recipes  ]│     │ tastes ›         │     │                  │
 └──────────────────┘     └──────────────────┘     └──────────────────┘     └──────────────────┘
 

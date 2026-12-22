@@ -10,9 +10,10 @@ Code source of truth: `src/theme.tsx` (colours, radius) and `src/components/` (c
 
 1. **Food first.** Dish photos are large and real. Chrome around them stays quiet.
 2. **One main action.** Each screen has one big green button. Everything else is secondary.
-3. **Friendly, plain words.** "What's for dinner? Ask your fridge." Not "Initiate scan".
-4. **Every tap answers.** Pressed items sink to 96 % size.
-5. **Works in the dark.** Every colour has a light and dark value. Never hard-code a hex in a screen.
+3. **The food list is the point of the fridge screen.** Questions and reminders are one slim row that opens a panel, never big cards above the list. (A first-time tester couldn't tell what the screen was when the cards filled it.)
+4. **Friendly, plain words.** "What's for dinner? Ask your fridge." Not "Initiate scan".
+5. **Every tap answers.** Pressed items sink to 96 % size.
+6. **Works in the dark.** Every colour has a light and dark value. Never hard-code a hex in a screen.
 
 ## Colour tokens
 
@@ -79,7 +80,10 @@ All in `src/components/`. Use these before writing a new one.
 | `FavoriteButton` | `FavoriteButton.tsx` | Heart that pops when saved | Save a recipe |
 | `AddToListButton` | `AddToListButton.tsx` | Button that flies items to the cart | Add missing items to the shopping list |
 | `ShoppingListButton` | `ShoppingListButton.tsx` | Cart icon with a count badge | Header shortcut to the list |
-| `QuickCheck` | `QuickCheck.tsx` | Card with "Is this X or Y?" and choices | Unsure scan items |
+| `BottomSheet` | `BottomSheet.tsx` | Panel that slides up, with a title, a Close button and a dimmed screen behind | One small task or detail at a time |
+| `FridgeNotes` | `FridgeNotes.tsx` | One row with "2 questions" and "3 to use soon" | Above the food list, so the list stays in view |
+| `QuickCheckSheet` | `QuickCheck.tsx` | "What is this?" with choices, one item at a time | Unsure scan items |
+| `UseItUpSheet` | `UseItUpSheet.tsx` | The food to eat first, why, and "It's fine" | Opened from "3 to use soon" |
 
 ### Component catalogue (Storybook)
 The workshop suggests a Storybook: a page that shows every component in every state, so you can check them without clicking through the app. Peekachef doesn't have one yet. Until it does, the demo (https://williamdmj.github.io/recipes-app/) shows each component in use, and the table above is the catalogue. If one is added later, use `@storybook/react-native` with a story per component for light, dark, pressed, disabled and loading.
