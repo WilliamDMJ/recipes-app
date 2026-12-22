@@ -181,9 +181,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, photos: s.photos.filter((p) => p.id !== id) }));
   }, []);
 
-  const scanPhotos = useCallback(async (toScan: Photo[]) => {
+  // The photos on screen right now, for a scan that finishes after some were removed.
+  const currentPhotos = useRef(state.photos);
+  currentPhotos.current = state.photos;
+
+  const scanPhotos = useCallback(async function scan(toScan: Photo[]): Promise<void> {
     if (toScan.length === 0) return;
     const found = DEMO ? await demoIdentifyFood(toScan) : await identifyFood(await requireKey(), toScan);
+    // Some of the photos were removed while the scan ran: the results can't be split by photo,
+    // so look again at only the ones that are left.
+    const left = toScan.filter((p) => currentPhotos.current.some((q) => q.id === p.id));
+    if (left.length > 0 && left.length < toScan.length) return scan(left);
     setState((s) =>
       // The photos were removed, or Clear all was tapped, while the scan ran: drop what it found.
       toScan.some((p) => s.photos.some((q) => q.id === p.id))

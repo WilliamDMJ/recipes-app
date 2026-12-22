@@ -60,7 +60,8 @@ export default function RecipeScreen() {
   const { recipe } = s;
   const saved = isFavorite(recipe.id);
   const missing = new Set(s.missing.map((m) => m.toLowerCase()));
-  const baseServings = s.servings ?? 2;
+  // The AI can answer 0 servings: treat that like a missing number, or amounts would show Infinity.
+  const baseServings = s.servings && s.servings > 0 ? s.servings : 2;
   const servings = servingsPicked ?? baseServings;
   const factor = servings / baseServings;
   const haveCount = recipe.ingredients.filter((i) => !missing.has(i.name.toLowerCase())).length;

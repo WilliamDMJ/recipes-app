@@ -6,33 +6,42 @@ import { makeStyles, useTheme } from '../theme';
 import { Pressable } from './Pressable';
 import type { IconName } from './ui';
 
-/** A row of tiles under the recipe name: prep and cook time, servings and calories. */
+/** A row of tiles under the recipe name: prep and cook time, servings, and calories with protein. */
 export function RecipeStats({ s, servings }: { s: Suggestion; servings: number }) {
   const styles = useStyles();
   const split = s.prepMinutes != null && s.cookMinutes != null;
-  const tiles: { icon: IconName; label: string; value: string }[] = split
+  const tiles: { icon: IconName; label: string; value: string; extra?: string }[] = split
     ? [
         { icon: 'scissors', label: 'Prep', value: formatMinutes(s.prepMinutes!) },
         { icon: 'thermometer', label: 'Cook', value: s.cookMinutes ? formatMinutes(s.cookMinutes) : 'No cooking' },
       ]
     : [{ icon: 'clock', label: 'Total', value: formatMinutes(s.minutes) }];
   tiles.push({ icon: 'users', label: 'Serves', value: String(servings) });
-  // Calories are a rough estimate; the spoken label says "about".
-  if (s.calories) tiles.push({ icon: 'zap', label: 'Per serving', value: `${s.calories} kcal` });
+  // Calories and protein are rough estimates; the spoken label says "about".
+  // Recipes saved before protein was added don't have it, so it can be missing.
+  const kcal = s.calories ? `${s.calories} kcal` : undefined;
+  const protein = s.protein != null ? `${s.protein} g protein` : undefined;
+  if (kcal) tiles.push({ icon: 'zap', label: 'Per serving', value: kcal, extra: protein });
+  else if (protein) tiles.push({ icon: 'zap', label: 'Per serving', value: protein });
 
   return (
     <View style={styles.stats}>
       {tiles.map((t) => (
         <View
           key={t.label}
-          style={styles.tile}
+          style={[styles.tile, t.extra ? styles.tileWide : null]}
           accessible
-          accessibilityLabel={`${t.label}: ${t.icon === 'zap' ? 'about ' : ''}${t.value}`}
+          accessibilityLabel={`${t.label}: ${t.icon === 'zap' ? 'about ' : ''}${t.value}${t.extra ? `, ${t.extra}` : ''}`}
         >
           <StatIcon name={t.icon} />
           <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
             {t.value}
           </Text>
+          {t.extra ? (
+            <Text style={styles.tileExtra} numberOfLines={2}>
+              {t.extra}
+            </Text>
+          ) : null}
           <Text style={styles.tileLabel}>{t.label}</Text>
         </View>
       ))}
@@ -116,12 +125,16 @@ const useStyles = makeStyles((colors) =>
       backgroundColor: colors.surface,
       borderRadius: 16,
       paddingVertical: 12,
-      paddingHorizontal: 6,
+      paddingHorizontal: 4,
       alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
     },
+    /** A bit more room for "19 g protein" on one line. */
+    tileWide: { flex: 1.3 },
     tileValue: { fontSize: 15, fontWeight: '800', color: colors.text },
-    tileLabel: { fontSize: 12, color: colors.textMuted },
+    tileExtra: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
+    tileLabel: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
     stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     stepperButton: {
       width: 32,

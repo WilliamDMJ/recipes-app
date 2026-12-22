@@ -78,6 +78,8 @@ export type Suggestion = {
   cookMinutes?: number;
   /** Rough estimate of calories per serving. */
   calories?: number;
+  /** Rough estimate of grams of protein per serving. */
+  protein?: number;
   /** One helpful tip for getting it right. */
   tip?: string;
 };
